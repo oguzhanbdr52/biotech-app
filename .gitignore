@@ -1,0 +1,17 @@
+# Tüm node_modules klasörlerini yoksay (Hem frontend hem backend için)
+node_modules/
+
+# Derleme dosyaları
+dist/
+build/
+
+# Log dosyaları
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Mac sistem dosyası (Varsa gitmesin)
+.DS_Store
+
+# Gizli anahtarlar (API Key vs.)
+.env
