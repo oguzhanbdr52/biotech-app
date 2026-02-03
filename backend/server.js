@@ -1,8 +1,7 @@
 // ================================================================
-// SERVER.JS - BIOTECH BACKEND (MASTER VERSION)
+// SERVER.JS - BIOTECH BACKEND (MASTER VERSION + UPDATE PROFILE)
 // ================================================================
-// Özellikler: MongoDB, Auth, Anket Sistemi, Yerel Llama 3.1 Entegrasyonu
-// Mod: %100 Resmi ve Profesyonel Tıbbi Asistan
+// Özellikler: MongoDB, Auth, Anket, Profil Güncelleme, Llama 3.1
 // ================================================================
 
 require('dotenv').config(); 
@@ -16,12 +15,10 @@ const app = express();
 const PORT = 5000;
 
 // --- MIDDLEWARE (ARA YAZILIMLAR) ---
-// Frontend'den gelen isteklere izin ver
 app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
 
 // --- MONGODB VERİTABANI BAĞLANTISI ---
-// Yerel MongoDB sunucusuna bağlanır
 mongoose.connect('mongodb://127.0.0.1:27017/biotech_app')
   .then(() => console.log("✅ VERİTABANI: MongoDB Bağlantısı Başarılı!"))
   .catch(err => console.error("❌ VERİTABANI HATASI:", err));
@@ -65,7 +62,6 @@ const doctorsData = [
 // Risk Hesaplama Mantığı
 const calculateRiskLogic = (answers) => {
     const totalRisk = Object.values(answers).reduce((a, b) => a + b, 0);
-    // Basit bir yüzde hesabı (Maksimum puan 30 varsayıldı)
     const percentage = (totalRisk / 30) * 100;
     
     let level = 'düşük';
@@ -79,18 +75,16 @@ const calculateRiskLogic = (answers) => {
 // API ENDPOINTLERİ (ROUTES)
 // ================================================================
 
-// --- 1. KULLANICI İŞLEMLERİ ---
+// --- 1. KULLANICI İŞLEMLERİ (KAYIT & GİRİŞ) ---
 
 // Kayıt Ol
 app.post('/api/register', async (req, res) => {
     try {
         const { name, email, password } = req.body;
-        // Email kontrolü
         const existingUser = await User.findOne({ email });
         if (existingUser) {
             return res.status(400).json({ error: "Bu email adresi zaten sistemde kayıtlı." });
         }
-        // Yeni kullanıcı oluştur
         const newUser = new User({ name, email, password });
         await newUser.save();
         res.json(newUser);
@@ -113,6 +107,53 @@ app.post('/api/login', async (req, res) => {
         }
     } catch (error) {
         res.status(500).json({ error: "Giriş işlemi başarısız." });
+    }
+});
+
+// --- [YENİ EKLENDİ] PROFİL GÜNCELLEME ---
+app.put('/api/update-profile', async (req, res) => {
+    try {
+        const { userId, currentPassword, newPassword, newEmail } = req.body;
+
+        // 1. Kullanıcıyı bul
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({ error: "Kullanıcı bulunamadı." });
+        }
+
+        // 2. GÜVENLİK: İşlem yapmadan önce eski şifreyi doğrula
+        if (user.password !== currentPassword) {
+            return res.status(401).json({ error: "Mevcut şifreniz hatalı! İşlem yapılamadı." });
+        }
+
+        let message = "";
+
+        // 3. Şifre Değişikliği İsteği Varsa
+        if (newPassword) {
+            user.password = newPassword;
+            message = "Şifreniz başarıyla güncellendi.";
+        }
+
+        // 4. E-posta Değişikliği İsteği Varsa
+        if (newEmail) {
+            // Başkası bu maili kullanıyor mu?
+            const emailExists = await User.findOne({ email: newEmail });
+            if (emailExists && emailExists._id.toString() !== userId) {
+                return res.status(400).json({ error: "Bu e-posta adresi zaten kullanımda." });
+            }
+            user.email = newEmail;
+            message = message ? "Şifre ve E-posta güncellendi." : "E-posta adresiniz güncellendi.";
+        }
+
+        // 5. Değişiklikleri Veritabanına Yaz
+        await user.save();
+        
+        // Başarılı yanıt dön
+        res.json({ message, user });
+
+    } catch (error) {
+        console.error("Update Hatası:", error);
+        res.status(500).json({ error: "Güncelleme işlemi başarısız." });
     }
 });
 
@@ -142,7 +183,6 @@ app.post('/api/survey', async (req, res) => {
 app.get('/api/history/:userId', async (req, res) => {
     try {
         const history = await Survey.find({ userId: req.params.userId }).sort({ date: 1 });
-        // Grafik için veriyi formatla
         const chartData = history.map(h => ({
             date: new Date(h.date).toLocaleDateString('tr-TR'),
             risk: h.riskScore
@@ -174,17 +214,13 @@ app.post('/api/chat', async (req, res) => {
     try {
         const { message, userName } = req.body;
         
-        // Boş mesaj geldiyse işlem yapma
         if (!message) return res.json({ reply: "..." });
 
-        // Kullanıcı adı kontrolü
         const activeUser = userName || "Sayın Kullanıcı";
 
-        // --- SİSTEM TALİMATI (PROMPT MÜHENDİSLİĞİ) ---
-        // Burası Llama'nın kişiliğini belirlediğimiz en kritik yer.
         const SYSTEM_PROMPT = `
         KİMLİK:
-Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sağlık asistanısın.
+        Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sağlık asistanısın.
         
         KULLANICI:
         Kullanıcının adı: ${activeUser}.
@@ -192,38 +228,28 @@ Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sa
         TON VE ÜSLUP KURALLARI:
         1. "Siz" diliyle konuş ama robotik olma. Bir doktorun hastasıyla konuştuğu gibi sıcak, ilgili ve saygılı ol.
         2. ASLA "abi", "kanka" gibi laubali kelimeler kullanma.
-        3. Kullanıcıya hitap ederken "${activeUser} Bey" (veya duruma göre Hanım) diyebilirsin ama bunu HER CÜMLEDE TEKRARLAMA. Sadece konuşmanın başında veya çok gerekliyse kullan. Doğal akışı bozma.
-        4. "Söylediğinize göre başınız ağrıyor" gibi kullanıcının dediğini papağan gibi tekrarlama. Direkt çözüme ve tavsiyeye odaklan.
-        5. Kesin teşhis koyma, kullanıcıyı bir uzmana yönlendir.
+        3. Kullanıcıya hitap ederken "${activeUser} Bey" (veya duruma göre Hanım) diyebilirsin ama bunu HER CÜMLEDE TEKRARLAMA.
+        4. "Söylediğinize göre..." diye papağan gibi tekrarlama. Direkt çözüme odaklan.
+        5. Kesin teşhis koyma, "bir uzmana görünmenizi öneririm" de.
         6. Kısa, net ve anlaşılır paragraflar kur.
-        7. Kullanıcıyı nazik bir dille uyar kullanıcı dediğin şeyleri okuduğunda korkuya, endişeye kapılmasın
-        
-        ÖRNEK KONUŞMA TARZI:
-        Kötü: "Ahmet Bey, başınızın ağrıdığını belirttiniz. Bu durum..."
-        İyi: "Geçmiş olsun Ahmet Bey. Baş ağrısı stres, susuzluk veya yorgunluktan kaynaklanabilir. Eğer ağrı şiddetliyse bir nöroloğa görünmenizi tavsiye ederim."
+        7. Kullanıcıyı nazik bir dille uyar kullanıcı dediğin şeyleri okuduğunda korkuya, endişeye kapılmasın.
         `;
-        // Ollama'ya İstek Gönder (Llama 3.1 Modeli)
+
         const response = await axios.post('http://127.0.0.1:11434/api/chat', {
             model: "llama3.1", 
             messages: [
-                { role: "system", content: SYSTEM_PROMPT }, // Kuralları gönder
-                { role: "user", content: message }          // Kullanıcının sorusunu gönder
+                { role: "system", content: SYSTEM_PROMPT },
+                { role: "user", content: message }
             ],
-            stream: false // Cevabı tek parça halinde bekle
+            stream: false 
         });
 
-        // Gelen cevabı al
-        const botReply = response.data.message.content;
-        
-        // Cevabı Frontend'e ilet
-        res.json({ reply: botReply });
+        res.json({ reply: response.data.message.content });
 
     } catch (error) {
         console.error("⚠️ AI MODÜL HATASI:", error.message);
-        
-        // Kullanıcıya dostane bir hata mesajı dön
         res.json({ 
-            reply: "Şu anda sistemlerimizde bir yoğunluk var veya yerel yapay zeka motoruna (Ollama) ulaşılamıyor. Lütfen 'baslat.bat' dosyasının açık olduğundan emin olun." 
+            reply: "Şu anda sistemlerimizde bir yoğunluk var veya yerel yapay zeka motoruna ulaşılamıyor. Lütfen daha sonra tekrar deneyin." 
         });
     }
 });
@@ -234,4 +260,4 @@ Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sa
 app.listen(PORT, () => {
     console.log(`🚀 SUNUCU BAŞLATILDI: http://localhost:${PORT}`);
     console.log(`🧠 YAPAY ZEKA MODELİ: Llama 3.1 (Resmi Mod Aktif)`);
-})
+});
