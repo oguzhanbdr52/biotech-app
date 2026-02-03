@@ -18,7 +18,6 @@ function App() {
   
   // 1. KARANLIK MOD DURUMU (Varsayılan: Kapalı)
   const [isDarkMode, setIsDarkMode] = useState(() => {
-    // Daha önce seçtiyse hatırla
     return localStorage.getItem('theme') === 'dark'
   })
 
@@ -27,11 +26,14 @@ function App() {
     return saved ? JSON.parse(saved) : []
   })
 
+  // --- 2. YENİ EKLENEN: AI MESAJ HAFIZASI ---
+  // Sayfalar arası geçişte mesajlar silinmesin diye burada tutuyoruz.
+  const [aiChatHistory, setAiChatHistory] = useState([]);
+
   const navigate = useNavigate()
   const location = useLocation()
 
-  // 2. KARANLIK MODU UYGULA (useEffect)
-  // isDarkMode her değiştiğinde HTML etiketine 'dark' sınıfını ekler/çıkarır
+  // KARANLIK MODU UYGULA
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark')
@@ -63,6 +65,8 @@ function App() {
 
   const handleLogout = () => {
     setUser(null)
+    // Çıkış yapınca sohbet geçmişini de temizleyelim ki yeni giren görmesin
+    setAiChatHistory([]); 
     localStorage.removeItem('user')
     navigate('/login')
   }
@@ -78,7 +82,7 @@ function App() {
     navigate('/dashboard')
   }
 
-  // 3. GEÇMİŞİ TEMİZLEME FONKSİYONU
+  // GEÇMİŞİ TEMİZLEME FONKSİYONU
   const handleClearHistory = () => {
     if(window.confirm("Tüm test geçmişini silmek istediğine emin misin?")) {
         setHistory([]);
@@ -120,16 +124,25 @@ function App() {
           
           <Route path="/survey" element={<SurveyPage onSave={saveSurveyResult} onCancel={() => navigate('/dashboard')} />} />
           <Route path="/doctors" element={<DoctorsPage />} />
-          <Route path="/ai" element={<AiPage />} />
           
-          {/* 4. BURADA PROPLARI GEÇİRİYORUZ */}
+          {/* --- 3. GÜNCELLENEN KISIM: AI PAGE PROPS --- */}
+          {/* Artık hem kullanıcıyı hem de mesaj geçmişini sayfaya gönderiyoruz */}
+          <Route path="/ai" element={
+            <AiPage 
+                userData={user} 
+                messages={aiChatHistory} 
+                setMessages={setAiChatHistory} 
+            />
+          } />
+          {/* ------------------------------------------ */}
+          
           <Route path="/settings" element={
             <SettingsPage 
                 user={user} 
                 onLogout={handleLogout} 
-                onClearHistory={handleClearHistory} // Temizleme fonksiyonu
-                isDarkMode={isDarkMode}             // Durum
-                toggleDarkMode={() => setIsDarkMode(!isDarkMode)} // Değiştirme fonksiyonu
+                onClearHistory={handleClearHistory} 
+                isDarkMode={isDarkMode}             
+                toggleDarkMode={() => setIsDarkMode(!isDarkMode)} 
             />
           } />
           

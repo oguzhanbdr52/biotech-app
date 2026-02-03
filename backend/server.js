@@ -1,44 +1,44 @@
-// server.js (Gemini Entegre Edilmiş Versiyon)
-require('dotenv').config(); // .env dosyasını okumak için
+// ================================================================
+// SERVER.JS - BIOTECH BACKEND (MASTER VERSION)
+// ================================================================
+// Özellikler: MongoDB, Auth, Anket Sistemi, Yerel Llama 3.1 Entegrasyonu
+// Mod: %100 Resmi ve Profesyonel Tıbbi Asistan
+// ================================================================
+
+require('dotenv').config(); 
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const { GoogleGenerativeAI } = require('@google/generative-ai'); // Google AI kütüphanesi
+const axios = require('axios'); // Ollama ile iletişim için
 
 const app = express();
+const PORT = 5000;
 
-// Tüm cihazlardan erişime izin ver
+// --- MIDDLEWARE (ARA YAZILIMLAR) ---
+// Frontend'den gelen isteklere izin ver
 app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
 
-// --- GEMINI AI AYARLARI ---
-// NOT: Eğer .env dosyası yapamadıysan process.env.GEMINI_API_KEY yerine tırnak içinde keyini yaz.
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
-const SYSTEM_INSTRUCTION = `
-Sen BioTech adında bir sağlık uygulamasının yapay zeka asistanısın. İsmin BioBot.
-Görevin: Kullanıcılara meme kanseri, sağlıklı yaşam, erken teşhis ve doktor randevuları hakkında yardımcı olmak.
-Tonun: Empatik, kibar, profesyonel ve cesaretlendirici.
-Kural 1: Asla kesin tıbbi teşhis koyma (Örn: "Kansersin" deme). Her zaman "Bir uzmana görünmenizi öneririm" gibi yönlendirmeler yap.
-Kural 2: Sağlık dışındaki konulara (siyaset, futbol vb.) kibarca cevap verip konuyu sağlığa getir.
-Kural 3: Cevapların çok uzun olmasın, okunabilir olsun.
-`;
-
-// --- MONGODB BAĞLANTISI ---
+// --- MONGODB VERİTABANI BAĞLANTISI ---
+// Yerel MongoDB sunucusuna bağlanır
 mongoose.connect('mongodb://127.0.0.1:27017/biotech_app')
-  .then(() => console.log("✅ MongoDB Bağlandı!"))
-  .catch(err => console.error("❌ MongoDB Bağlantı Hatası:", err));
+  .then(() => console.log("✅ VERİTABANI: MongoDB Bağlantısı Başarılı!"))
+  .catch(err => console.error("❌ VERİTABANI HATASI:", err));
 
-// --- MODELLER ---
+// ================================================================
+// VERİ MODELLERİ (SCHEMAS)
+// ================================================================
+
+// 1. Kullanıcı Modeli
 const UserSchema = new mongoose.Schema({
-  name: String,
-  email: { type: String, unique: true },
-  password: String
+  name: { type: String, required: true },
+  email: { type: String, unique: true, required: true },
+  password: { type: String, required: true }
 });
 const User = mongoose.model('User', UserSchema);
 
+// 2. Anket/Risk Analizi Modeli
 const SurveySchema = new mongoose.Schema({
   userId: String,
   date: { type: Date, default: Date.now },
@@ -48,118 +48,190 @@ const SurveySchema = new mongoose.Schema({
 });
 const Survey = mongoose.model('Survey', SurveySchema);
 
-// --- DOKTOR VERİSİ ---
+// ================================================================
+// SABİT VERİLER
+// ================================================================
+
 const doctorsData = [
     { id: 1, name: "Dr. Ayşe Yılmaz", specialty: "Onkoloji", rating: 4.9, distance: "2.3 km", hospital: "Antalya Özel Hastanesi" },
     { id: 2, name: "Dr. Mehmet Öztürk", specialty: "Genel Cerrahi", rating: 4.8, distance: "3.7 km", hospital: "Akdeniz Devlet Hastanesi" },
     { id: 3, name: "Dr. Zeynep Demir", specialty: "Radyoloji", rating: 4.7, distance: "5.1 km", hospital: "Özel Yaşam Hastanesi" }
 ];
 
-// --- YARDIMCI FONKSİYON ---
+// ================================================================
+// YARDIMCI FONKSİYONLAR
+// ================================================================
+
+// Risk Hesaplama Mantığı
 const calculateRiskLogic = (answers) => {
     const totalRisk = Object.values(answers).reduce((a, b) => a + b, 0);
+    // Basit bir yüzde hesabı (Maksimum puan 30 varsayıldı)
     const percentage = (totalRisk / 30) * 100;
+    
     let level = 'düşük';
     if (percentage > 60) level = 'yüksek';
     else if (percentage > 35) level = 'orta';
+    
     return { percentage, level };
 };
 
-// --- API ENDPOINTLERİ ---
+// ================================================================
+// API ENDPOINTLERİ (ROUTES)
+// ================================================================
 
-// KAYIT OL
+// --- 1. KULLANICI İŞLEMLERİ ---
+
+// Kayıt Ol
 app.post('/api/register', async (req, res) => {
-    const { name, email, password } = req.body;
     try {
+        const { name, email, password } = req.body;
+        // Email kontrolü
         const existingUser = await User.findOne({ email });
-        if (existingUser) return res.status(400).json({ error: "Bu email zaten kullanımda." });
-
+        if (existingUser) {
+            return res.status(400).json({ error: "Bu email adresi zaten sistemde kayıtlı." });
+        }
+        // Yeni kullanıcı oluştur
         const newUser = new User({ name, email, password });
         await newUser.save();
         res.json(newUser);
     } catch (error) {
-        console.error("Kayıt Hatası:", error);
-        res.status(500).json({ error: "Kayıt işlemi başarısız." });
+        console.error("Register Hatası:", error);
+        res.status(500).json({ error: "Kayıt işlemi sırasında bir hata oluştu." });
     }
 });
 
-// GİRİŞ YAP
+// Giriş Yap
 app.post('/api/login', async (req, res) => {
-    const { email, password } = req.body;
     try {
+        const { email, password } = req.body;
         const user = await User.findOne({ email, password });
-        if (user) res.json(user);
-        else res.status(401).json({ error: "Hatalı email veya şifre!" });
+        
+        if (user) {
+            res.json(user);
+        } else {
+            res.status(401).json({ error: "Hatalı email veya şifre girdiniz." });
+        }
     } catch (error) {
         res.status(500).json({ error: "Giriş işlemi başarısız." });
     }
 });
 
-// ANKET GÖNDER
+// --- 2. ANKET VE GEÇMİŞ İŞLEMLERİ ---
+
+// Anket Sonucu Kaydet
 app.post('/api/survey', async (req, res) => {
-    const { userId, answers } = req.body;
-    const { percentage, level } = calculateRiskLogic(answers);
-    const newSurvey = new Survey({ userId, answers, riskScore: percentage, riskLevel: level });
-    await newSurvey.save();
-    res.json(newSurvey);
+    try {
+        const { userId, answers } = req.body;
+        const { percentage, level } = calculateRiskLogic(answers);
+        
+        const newSurvey = new Survey({ 
+            userId, 
+            answers, 
+            riskScore: percentage, 
+            riskLevel: level 
+        });
+        
+        await newSurvey.save();
+        res.json(newSurvey);
+    } catch (error) {
+        res.status(500).json({ error: "Anket kaydedilemedi." });
+    }
 });
 
-// GEÇMİŞİ GETİR
+// Geçmişi Getir
 app.get('/api/history/:userId', async (req, res) => {
     try {
         const history = await Survey.find({ userId: req.params.userId }).sort({ date: 1 });
+        // Grafik için veriyi formatla
         const chartData = history.map(h => ({
             date: new Date(h.date).toLocaleDateString('tr-TR'),
             risk: h.riskScore
         }));
         res.json({ history, chartData });
-    } catch (err) { res.status(500).json({ error: "Veri hatası" }); }
-});
-
-// GEÇMİŞİ SİL
-app.delete('/api/history/:userId', async (req, res) => {
-    try {
-        await Survey.deleteMany({ userId: req.params.userId });
-        res.json({ message: "Silindi" });
-    } catch (err) { res.status(500).json({ error: "Silinemedi" }); }
-});
-
-// DOKTORLAR
-app.get('/api/doctors', (req, res) => res.json(doctorsData));
-
-// --- YENİ CHAT ENDPOINT (GEMINI AI) ---
-app.post('/api/chat', async (req, res) => {
-    try {
-        const { message } = req.body;
-        if (!message) return res.json({ reply: "..." });
-
-        // Sohbeti başlatıyoruz
-        const chat = model.startChat({
-            history: [
-                {
-                    role: "user",
-                    parts: [{ text: "Sen kimsin?" }],
-                },
-                {
-                    role: "model",
-                    parts: [{ text: SYSTEM_INSTRUCTION }], // Sisteme kim olduğunu hatırlatıyoruz
-                },
-            ],
-        });
-
-        // Gemini'ye mesajı gönder
-        const result = await chat.sendMessage(message);
-        const response = await result.response;
-        const text = response.text();
-
-        // Cevabı frontend'e yolla
-        res.json({ reply: text });
-
-    } catch (error) {
-        console.error("AI Hatası:", error);
-        // Hata olursa kullanıcıya kibar bir mesaj dön
-        res.json({ reply: "Şu an bağlantıda küçük bir sorun var, ancak doktorunuza danışmanız her zaman en doğrusudur." });
+    } catch (err) { 
+        res.status(500).json({ error: "Geçmiş verisi alınamadı." }); 
     }
 });
 
-app.listen(5000, () => console.log('🚀 Server 5000 portunda çalışıyor...'));
+// Geçmişi Sil
+app.delete('/api/history/:userId', async (req, res) => {
+    try {
+        await Survey.deleteMany({ userId: req.params.userId });
+        res.json({ message: "Tüm geçmiş başarıyla silindi." });
+    } catch (err) { 
+        res.status(500).json({ error: "Silme işlemi başarısız." }); 
+    }
+});
+
+// --- 3. DOKTORLAR ---
+app.get('/api/doctors', (req, res) => res.json(doctorsData));
+
+// ================================================================
+// --- 4. YAPAY ZEKA CHAT ENDPOINT (LLAMA 3.1) ---
+// ================================================================
+
+app.post('/api/chat', async (req, res) => {
+    try {
+        const { message, userName } = req.body;
+        
+        // Boş mesaj geldiyse işlem yapma
+        if (!message) return res.json({ reply: "..." });
+
+        // Kullanıcı adı kontrolü
+        const activeUser = userName || "Sayın Kullanıcı";
+
+        // --- SİSTEM TALİMATI (PROMPT MÜHENDİSLİĞİ) ---
+        // Burası Llama'nın kişiliğini belirlediğimiz en kritik yer.
+        const SYSTEM_PROMPT = `
+        KİMLİK:
+Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sağlık asistanısın.
+        
+        KULLANICI:
+        Kullanıcının adı: ${activeUser}.
+        
+        TON VE ÜSLUP KURALLARI:
+        1. "Siz" diliyle konuş ama robotik olma. Bir doktorun hastasıyla konuştuğu gibi sıcak, ilgili ve saygılı ol.
+        2. ASLA "abi", "kanka" gibi laubali kelimeler kullanma.
+        3. Kullanıcıya hitap ederken "${activeUser} Bey" (veya duruma göre Hanım) diyebilirsin ama bunu HER CÜMLEDE TEKRARLAMA. Sadece konuşmanın başında veya çok gerekliyse kullan. Doğal akışı bozma.
+        4. "Söylediğinize göre başınız ağrıyor" gibi kullanıcının dediğini papağan gibi tekrarlama. Direkt çözüme ve tavsiyeye odaklan.
+        5. Kesin teşhis koyma, kullanıcıyı bir uzmana yönlendir.
+        6. Kısa, net ve anlaşılır paragraflar kur.
+        7. Kullanıcıyı nazik bir dille uyar kullanıcı dediğin şeyleri okuduğunda korkuya, endişeye kapılmasın
+        
+        ÖRNEK KONUŞMA TARZI:
+        Kötü: "Ahmet Bey, başınızın ağrıdığını belirttiniz. Bu durum..."
+        İyi: "Geçmiş olsun Ahmet Bey. Baş ağrısı stres, susuzluk veya yorgunluktan kaynaklanabilir. Eğer ağrı şiddetliyse bir nöroloğa görünmenizi tavsiye ederim."
+        `;
+        // Ollama'ya İstek Gönder (Llama 3.1 Modeli)
+        const response = await axios.post('http://127.0.0.1:11434/api/chat', {
+            model: "llama3.1", 
+            messages: [
+                { role: "system", content: SYSTEM_PROMPT }, // Kuralları gönder
+                { role: "user", content: message }          // Kullanıcının sorusunu gönder
+            ],
+            stream: false // Cevabı tek parça halinde bekle
+        });
+
+        // Gelen cevabı al
+        const botReply = response.data.message.content;
+        
+        // Cevabı Frontend'e ilet
+        res.json({ reply: botReply });
+
+    } catch (error) {
+        console.error("⚠️ AI MODÜL HATASI:", error.message);
+        
+        // Kullanıcıya dostane bir hata mesajı dön
+        res.json({ 
+            reply: "Şu anda sistemlerimizde bir yoğunluk var veya yerel yapay zeka motoruna (Ollama) ulaşılamıyor. Lütfen 'baslat.bat' dosyasının açık olduğundan emin olun." 
+        });
+    }
+});
+
+// ================================================================
+// SERVER BAŞLATMA
+// ================================================================
+app.listen(PORT, () => {
+    console.log(`🚀 SUNUCU BAŞLATILDI: http://localhost:${PORT}`);
+    console.log(`🧠 YAPAY ZEKA MODELİ: Llama 3.1 (Resmi Mod Aktif)`);
+})

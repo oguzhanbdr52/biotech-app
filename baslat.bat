@@ -1,20 +1,32 @@
 @echo off
-echo BioTech Uygulamasi Baslatiliyor...
-echo Lutfen pencereleri kapatmayin!
+title BioTech Baslatiliyor...
+color 0A
 
-:: 1. Backend'i (Sunucuyu) Yeni Pencerede Başlat
+echo ===============================================
+echo 🚀 BIOTECH SISTEMI BASLATILIYOR (RTX 4060 MODU)
+echo ===============================================
+echo.
+
+echo [1/3] Yapay Zeka Motoru (Ollama - Llama 3.1) Hazirlaniyor...
+:: Ollama'yı ayrı bir pencerede başlatıp hazır olmasını sağlıyoruz
+start "Ollama AI Motoru" cmd /k "ollama run llama3.1"
+
+echo.
+echo [2/3] Backend Sunucusu Baslatiliyor...
 cd backend
-start "Backend Sunucusu (Mutfak)" cmd /k "node server.js"
-
-:: 2. Ana Klasöre Geri Dön
+start "BioTech Backend" cmd /k "node server.js"
 cd ..
 
-:: 3. Frontend'i (Arayüzü) Yeni Pencerede Başlat
+echo.
+echo [3/3] Frontend Arayuzu Baslatiliyor...
 cd frontend
-start "Frontend (Arayuz)" cmd /k "npm run dev"
+start "BioTech Frontend" cmd /k "npm run dev"
+cd ..
 
-:: 4. Biraz bekle (sistem açılsın) ve Tarayıcıyı Aç
-timeout /t 3
+echo.
+echo ✅ TUM SISTEMLER AKTIF!
+echo ⏳ Tarayici 5 saniye icinde acilacak...
+timeout /t 5 >nul
 start http://localhost:5173
 
 exit
