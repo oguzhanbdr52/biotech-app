@@ -8,8 +8,8 @@ export default function AiPage({ userData, messages, setMessages }) {
   
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [isListening, setIsListening] = useState(false); // Dinliyor mu?
-  const [isSpeaking, setIsSpeaking] = useState(false);   // Konuşuyor mu?
+  const [isListening, setIsListening] = useState(false); 
+  const [isSpeaking, setIsSpeaking] = useState(false);   
   
   const endRef = useRef(null);
 
@@ -24,108 +24,94 @@ export default function AiPage({ userData, messages, setMessages }) {
         }
       ]);
     }
-    // Sayfadan çıkarken konuşmayı durdur (Temizlik)
-    return () => {
-        window.speechSynthesis.cancel();
-    };
-  }, []);
+    return () => window.speechSynthesis.cancel();
+  }, [messages.length, setMessages, userName]); // Bağımlılıklar eklendi
 
-  // Mesaj gelince kaydır
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // --- 1. METNİ SESLİ OKUMA (Text-to-Speech) ---
+  // --- SESLİ OKUMA MOTORU ---
   const speakText = (text) => {
-    // Önceki konuşmayı durdur
-    window.speechSynthesis.cancel();
-
+    window.speechSynthesis.cancel(); 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'tr-TR'; // Türkçe konuş
-    utterance.rate = 1.0; // Hız (0.1 - 10)
-    utterance.pitch = 1.0; // Ses tonu
-
+    utterance.lang = 'tr-TR'; 
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
-
     window.speechSynthesis.speak(utterance);
   };
 
-  // --- 2. SESİ YAZIYA ÇEVİRME (Speech-to-Text) ---
+  // --- BACKEND İSTEĞİ ---
+  const fetchBotResponse = async (userMessage) => {
+    try {
+      const res = await axios.post('http://localhost:5000/api/chat', { 
+        message: userMessage,
+        userName: userName
+      });
+      return res.data.reply;
+    } catch (error) {
+      console.error('API Hatası:', error);
+      return "Bağlantı hatası oluştu.";
+    }
+  };
+
+  // --- 1. YAZILI MESAJ GÖNDERME (SESSİZ) ---
+  const handleTextSubmit = async (e) => {
+    e.preventDefault();
+    if (!input.trim() || loading) return;
+
+    const userText = input;
+    setInput(""); 
+    setLoading(true);
+    
+    setMessages(prev => [...prev, { id: Date.now(), text: userText, sender: "user" }]);
+    window.speechSynthesis.cancel(); 
+
+    const botReply = await fetchBotResponse(userText);
+    setMessages(prev => [...prev, { id: Date.now() + 1, text: botReply, sender: "bot" }]);
+    setLoading(false);
+  };
+
+  // --- 2. SESLİ MESAJ GÖNDERME (SESLİ CEVAP) ---
   const handleVoiceInput = () => {
-    // Eğer zaten konuşuyorsa, konuşmayı durdur
     if (isSpeaking) {
         window.speechSynthesis.cancel();
         setIsSpeaking(false);
         return;
     }
 
-    // Tarayıcı desteği kontrolü
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-        alert("Tarayıcınız sesli asistanı desteklemiyor. Lütfen Chrome kullanın.");
+        alert("Tarayıcınız ses tanıma özelliğini desteklemiyor.");
         return;
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = 'tr-TR'; // Türkçe dinle
+    recognition.lang = 'tr-TR'; 
     recognition.interimResults = false;
 
     recognition.onstart = () => setIsListening(true);
     
-    recognition.onresult = (event) => {
+    recognition.onresult = async (event) => {
         const transcript = event.results[0][0].transcript;
-        setInput(transcript); // Yazıyı kutuya koy
-        handleSend(null, transcript); // Otomatik gönder
+        
+        setMessages(prev => [...prev, { id: Date.now(), text: transcript, sender: "user" }]);
+        setLoading(true);
+
+        const botReply = await fetchBotResponse(transcript);
+
+        setMessages(prev => [...prev, { id: Date.now() + 1, text: botReply, sender: "bot" }]);
+        setLoading(false);
+
+        speakText(botReply);
     };
 
     recognition.onerror = (event) => {
-        console.error("Ses hatası:", event.error);
+        console.error('Ses tanıma hatası:', event.error);
         setIsListening(false);
     };
-
     recognition.onend = () => setIsListening(false);
-
     recognition.start();
-  };
-
-  // --- MESAJ GÖNDERME ---
-  // manualText parametresi: Sesli komut gelince direkt göndermek için
-  const handleSend = async (e, manualText = null) => {
-    if (e) e.preventDefault();
-
-    const textToSend = manualText || input;
-    if (!textToSend.trim() || loading) return;
-
-    setInput(""); 
-    setMessages(prev => [...prev, { id: Date.now(), text: textToSend, sender: "user" }]);
-    setLoading(true);
-
-    // Kullanıcı konuşurken yapay zeka susmalı
-    window.speechSynthesis.cancel();
-
-    try {
-      const res = await axios.post('http://localhost:5000/api/chat', { 
-        message: textToSend,
-        userName: userName
-      });
-
-      const botReply = res.data.reply;
-      
-      // Cevabı ekrana bas
-      setMessages(prev => [...prev, { id: Date.now()+1, text: botReply, sender: "bot" }]);
-      
-      // --- CEVABI SESLİ OKU ---
-      speakText(botReply);
-
-    } catch (error) {
-      console.error("Hata:", error);
-      const errorMsg = "Bağlantı hatası oluştu.";
-      setMessages(prev => [...prev, { id: Date.now()+1, text: errorMsg, sender: "bot" }]);
-      speakText(errorMsg);
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -141,7 +127,6 @@ export default function AiPage({ userData, messages, setMessages }) {
                     <p className="text-sm opacity-90">Merhaba {userName} Bey, sizi dinliyorum.</p>
                 </div>
              </div>
-             {/* Konuşuyor İkonu */}
              {isSpeaking && <Volume2 className="w-6 h-6 animate-pulse text-yellow-300" />}
           </div>
        </div>
@@ -164,11 +149,11 @@ export default function AiPage({ userData, messages, setMessages }) {
              ))}
 
              {loading && (
-                <div className="flex justify-start animate-pulse">
+                <div className="flex justify-start">
                    <div className="bg-gray-100 dark:bg-gray-700 p-3 rounded-2xl rounded-tl-none text-xs text-gray-500 flex items-center gap-2">
                       <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-75"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce delay-150"></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
                    </div>
                 </div>
              )}
@@ -176,20 +161,19 @@ export default function AiPage({ userData, messages, setMessages }) {
           </div>
 
           {/* INPUT ALANI */}
-          <form onSubmit={handleSend} className="absolute bottom-4 left-4 right-4 flex gap-2 bg-white dark:bg-gray-800 pt-2 items-center">
+          <form onSubmit={handleTextSubmit} className="absolute bottom-4 left-4 right-4 flex gap-2 bg-white dark:bg-gray-800 pt-2 items-center">
              
-             {/* --- MİKROFON BUTONU --- */}
              <button
                 type="button"
                 onClick={handleVoiceInput}
-                className={`p-3 rounded-xl transition-all duration-300 ${
+                disabled={loading}
+                className={`p-3 rounded-xl transition-all duration-300 disabled:opacity-50 ${
                     isListening 
-                    ? 'bg-red-500 text-white animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.7)]' // Dinlerken kırmızı
+                    ? 'bg-red-500 text-white animate-pulse' 
                     : isSpeaking 
-                        ? 'bg-yellow-500 text-white hover:bg-yellow-600' // Konuşurken sarı (Durdurma butonu olur)
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-600' // Normal
+                        ? 'bg-yellow-500 text-white hover:bg-yellow-600' 
+                        : 'bg-gray-100 dark:bg-gray-700 text-gray-500 hover:bg-gray-200'
                 }`}
-                title={isSpeaking ? "Konuşmayı Durdur" : "Sesli Söyle"}
              >
                 {isListening ? <MicOff className="w-5 h-5" /> : isSpeaking ? <StopCircle className="w-5 h-5"/> : <Mic className="w-5 h-5" />}
              </button>
@@ -205,8 +189,8 @@ export default function AiPage({ userData, messages, setMessages }) {
              
              <button 
                 type="submit" 
-                disabled={loading || (!input.trim() && !isListening)}
-                className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={loading || !input.trim()}
+                className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 transition-colors disabled:opacity-50"
              >
                 <Send className="w-5 h-5" />
              </button>

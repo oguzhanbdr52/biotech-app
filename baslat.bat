@@ -1,32 +1,49 @@
 @echo off
-title BioTech Baslatiliyor...
 color 0A
+title BioTech Tam Otomatik Baslatici v2 🚀
 
-echo ===============================================
-echo 🚀 BIOTECH SISTEMI BASLATILIYOR (RTX 4060 MODU)
-echo ===============================================
+echo ===================================================
+echo   BIOTECH SISTEMLERI BASLATILIYOR...
+echo ===================================================
+
+:: 1. ADIM: OLLAMA (Yapay Zeka)
 echo.
+echo [1/4] Yapay Zeka Beyni (Ollama) aciliyor...
+start "BioTech AI" cmd /k "ollama serve"
 
-echo [1/3] Yapay Zeka Motoru (Ollama - Llama 3.1) Hazirlaniyor...
-:: Ollama'yı ayrı bir pencerede başlatıp hazır olmasını sağlıyoruz
-start "Ollama AI Motoru" cmd /k "ollama run llama3.1"
+timeout /t 2 /nobreak >nul
 
+:: 2. ADIM: BACKEND (Sunucu)
 echo.
-echo [2/3] Backend Sunucusu Baslatiliyor...
-cd backend
-start "BioTech Backend" cmd /k "node server.js"
-cd ..
+echo [2/4] Backend Sunucusu baslatiliyor...
+:: Klasör kontrolü yapıyoruz
+if exist "backend\server.js" (
+    start "BioTech Backend" cmd /k "cd backend && node server.js"
+) else (
+    echo [HATA] 'backend' klasoru veya server.js bulunamadi!
+)
 
+:: 3. ADIM: FRONTEND (Arayüz)
 echo.
-echo [3/3] Frontend Arayuzu Baslatiliyor...
-cd frontend
-start "BioTech Frontend" cmd /k "npm run dev"
-cd ..
+echo [3/4] Frontend Arayuzu hazirlaniyor...
+if exist "frontend\package.json" (
+    start "BioTech Frontend" cmd /k "cd frontend && npm run dev"
+) else (
+    echo [HATA] 'frontend' klasoru bulunamadi!
+)
 
+:: 4. ADIM: TARAYICIYI AÇ
 echo.
-echo ✅ TUM SISTEMLER AKTIF!
-echo ⏳ Tarayici 5 saniye icinde acilacak...
-timeout /t 5 >nul
+echo [4/4] Tarayici aciliyor...
+echo Lutfen sistemlerin yuklenmesi icin 5 saniye bekleyin...
+timeout /t 5 /nobreak >nul
+
+:: Otomatik olarak Chrome/Edge'i açar
 start http://localhost:5173
 
-exit
+echo.
+echo ===================================================
+echo   ✅ ISLEM TAMAM!
+echo   Siyah pencereleri kapatma knk, onlar motor.
+echo ===================================================
+pause
