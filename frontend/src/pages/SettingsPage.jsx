@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { LogOut, Trash2, Bell, Moon, ChevronRight, Edit2, Save, Scale, Ruler, Activity, Droplet, Calendar, UserCheck, Camera, Lock, Mail, Shield, Smartphone, Eye, EyeOff } from 'lucide-react';
+import { LogOut, Trash2, Bell, Moon, ChevronRight, Edit2, Save, Scale, Ruler, Activity, Droplet, Calendar, UserCheck, Camera, Lock, Mail, Shield, Smartphone, Eye, EyeOff, AlertCircle, BellOff } from 'lucide-react';
 
 export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMode, toggleDarkMode }) {
   
@@ -13,6 +13,16 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   
   const [newEmail, setNewEmail] = useState("");
   const [isChangingEmail, setIsChangingEmail] = useState(false);
+
+  // --- BİLDİRİM STATE'LERİ ---
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  
+  // [YENİ] Bildirim İzinleri Şalteri (LocalStorage'dan okur, yoksa true yapar)
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
+    const saved = localStorage.getItem('bioTech_notif_pref');
+    return saved !== null ? JSON.parse(saved) : true;
+  });
 
   const [profileImage, setProfileImage] = useState(() => {
     return localStorage.getItem('userProfileImage') || null;
@@ -28,6 +38,37 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     weight: '70',
     height: '175'
   });
+
+  // --- BİLDİRİMLERİ ÇEK (SAYFA AÇILINCA VEYA İZİN DEĞİŞİNCE) ---
+  useEffect(() => {
+    // Sadece izin açıksa bildirimleri getir
+    if (userData.id && notificationsEnabled) {
+        fetchNotifications();
+    } else {
+        // İzin kapalıysa listeyi boşalt
+        setNotifications([]);
+    }
+  }, [userData.id, notificationsEnabled]);
+
+  const fetchNotifications = async () => {
+      try {
+          const res = await axios.get(`http://localhost:5000/api/notifications/${userData.id}`);
+          setNotifications(res.data);
+      } catch (err) {
+          console.error("Bildirimler alınamadı", err);
+      }
+  };
+
+  // [YENİ] Şalteri Aç/Kapat Fonksiyonu
+  const toggleNotifications = () => {
+      const newState = !notificationsEnabled;
+      setNotificationsEnabled(newState);
+      localStorage.setItem('bioTech_notif_pref', JSON.stringify(newState)); // Hafızaya kaydet
+      
+      if (!newState) {
+          setShowNotifDropdown(false); // Kapatırken menüyü de sakla
+      }
+  };
 
   const calculateBMI = () => {
     const h = parseFloat(userData.height) / 100;
@@ -60,7 +101,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     }
   };
 
-  // --- GERÇEK E-POSTA DEĞİŞTİRME ---
   const handleEmailUpdate = async () => {
     const password = prompt("Güvenlik için lütfen mevcut şifrenizi girin:");
     if (!password) return;
@@ -88,7 +128,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     }
   };
 
-  // --- GERÇEK ŞİFRE DEĞİŞTİRME ---
   const handlePasswordUpdate = async () => {
     if(!passInputs.old || !passInputs.new) {
         alert("Lütfen tüm alanları doldurun!");
@@ -120,7 +159,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     }
   };
 
-  // --- [YENİ EKLENDİ] GÜVENLİ SİLME ONAYI ---
   const handleSafeDelete = () => {
     const confirmMessage = 
       "⚠️ DİKKAT: TÜM VERİLER SİLİNECEK!\n\n" +
@@ -137,11 +175,66 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   return (
     <div className="space-y-6 animate-fadeIn pb-24">
       
-      {/* --- ÜST KISIM (KİMLİK) --- */}
-      <div className="bg-gradient-to-br from-indigo-900 via-purple-900 to-gray-900 rounded-[32px] p-6 text-white shadow-2xl relative overflow-hidden border border-white/10">
+      {/* --- ÜST KISIM --- */}
+      <div className="bg-gradient-to-br from-indigo-900 via-purple-900 to-gray-900 rounded-[32px] p-6 text-white shadow-2xl relative overflow-visible border border-white/10">
         <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
         
-        <div className="flex justify-between items-start mb-6 relative z-10">
+        {/* BİLDİRİM İKONU */}
+        <div className="absolute top-4 right-4 z-50">
+            <div className="relative">
+                <button 
+                    onClick={() => setShowNotifDropdown(!showNotifDropdown)}
+                    className="p-2 bg-white/10 hover:bg-white/20 rounded-xl backdrop-blur-md transition-all border border-white/10"
+                >
+                    {/* Eğer izin kapalıysa zilin üstü çizik ikon çıkar */}
+                    {!notificationsEnabled ? (
+                        <BellOff className="w-6 h-6 text-gray-400 opacity-50" />
+                    ) : (
+                        <>
+                            <Bell className={`w-6 h-6 ${notifications.length > 0 ? 'text-yellow-300 animate-pulse' : 'text-white'}`} />
+                            {notifications.length > 0 && (
+                                <span className="absolute top-1 right-1 w-3 h-3 bg-red-500 border-2 border-indigo-900 rounded-full"></span>
+                            )}
+                        </>
+                    )}
+                </button>
+
+                {/* DROPDOWN MENÜ */}
+                {showNotifDropdown && (
+                    <div className="absolute right-0 mt-3 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden animate-fadeIn origin-top-right">
+                        <div className="p-3 border-b border-gray-100 dark:border-gray-700 font-bold text-gray-700 dark:text-gray-200 text-sm">
+                            Bildirimler
+                        </div>
+                        <div className="max-h-64 overflow-y-auto">
+                            {/* [YENİ] Bildirimler kapalıysa gösterilecek mesaj */}
+                            {!notificationsEnabled ? (
+                                <div className="p-4 text-center text-gray-400 text-xs flex flex-col items-center gap-2">
+                                    <BellOff className="w-5 h-5 opacity-50"/>
+                                    Bildirimler devre dışı bırakıldı. Ayarlardan açabilirsiniz.
+                                </div>
+                            ) : notifications.length === 0 ? (
+                                <div className="p-4 text-center text-gray-400 text-xs">
+                                    Yeni bildiriminiz yok. 🎉
+                                </div>
+                            ) : (
+                                notifications.map((note) => (
+                                    <div key={note.id} className="p-3 border-b border-gray-50 dark:border-gray-700 hover:bg-purple-50 dark:hover:bg-gray-700/50 transition-colors flex gap-3">
+                                        <div className="mt-1">
+                                            <AlertCircle className="w-4 h-4 text-orange-500" />
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-600 dark:text-gray-300 font-medium">{note.message}</p>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+
+        <div className="flex justify-between items-start mb-6 relative z-10 pr-12">
             <div className="flex items-center gap-4">
                 <div className="relative group cursor-pointer w-20 h-20">
                     <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-500 p-0.5 shadow-lg overflow-hidden relative">
@@ -330,13 +423,17 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors">
         <h3 className="px-6 pt-5 pb-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Uygulama</h3>
         
-        {/* Bildirimler */}
-        <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">
+        {/* [YENİ] GERÇEK BİLDİRİM ŞALTERİ */}
+        <div onClick={toggleNotifications} className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer transition-colors">
             <div className="flex items-center">
-                <div className="bg-orange-100 dark:bg-orange-900/30 p-2 rounded-lg mr-3"><Bell className="w-5 h-5 text-orange-500"/></div>
-                <span className="font-bold text-gray-700 dark:text-gray-200">Bildirimler</span>
+                <div className="bg-orange-100 dark:bg-orange-900/30 p-2 rounded-lg mr-3">
+                    <Bell className="w-5 h-5 text-orange-500"/>
+                </div>
+                <span className="font-bold text-gray-700 dark:text-gray-200">Bildirim İzinleri</span>
             </div>
-            <div className="w-10 h-6 bg-green-500 rounded-full flex items-center justify-end px-1"><div className="w-4 h-4 bg-white rounded-full"></div></div>
+            <div className={`w-10 h-6 rounded-full flex items-center px-1 transition-colors ${notificationsEnabled ? 'bg-green-500 justify-end' : 'bg-gray-200 dark:bg-gray-600 justify-start'}`}>
+                <div className="w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform"></div>
+            </div>
         </div>
         
         {/* Karanlık Mod */}
@@ -346,13 +443,13 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
                 <span className="font-bold text-gray-700 dark:text-gray-200">Karanlık Mod</span>
             </div>
             <div className={`w-10 h-6 rounded-full flex items-center px-1 transition-colors ${isDarkMode ? 'bg-green-500 justify-end' : 'bg-gray-200 dark:bg-gray-600 justify-start'}`}>
-                <div className="w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                <div className="w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform"></div>
             </div>
         </div>
       </div>
 
       <div className="space-y-3">
-        {/* [YENİ] GÜVENLİ SİLME BUTONU */}
+        {/* GÜVENLİ SİLME BUTONU */}
         <button onClick={handleSafeDelete} className="w-full bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-800 p-4 rounded-xl flex items-center justify-between group transition-all">
             <div className="flex items-center text-red-600 dark:text-red-400 font-bold"><Trash2 className="w-5 h-5 mr-3"/>Geçmişi Temizle</div>
             <ChevronRight className="w-5 h-5 text-red-300 group-hover:text-red-500"/>
