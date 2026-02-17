@@ -4,6 +4,7 @@ import { Home, Stethoscope, MessageSquare, User } from 'lucide-react'
 
 // BİLEŞENLERİ İMPORT ET
 import Header from './components/Header'
+import OnboardingTour from './pages/OnboardingTour'
 
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
@@ -16,7 +17,6 @@ import SettingsPage from './pages/SettingsPage'
 function App() {
   const [user, setUser] = useState(null)
   
-  // 1. KARANLIK MOD DURUMU (Varsayılan: Kapalı)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('theme') === 'dark'
   })
@@ -26,14 +26,11 @@ function App() {
     return saved ? JSON.parse(saved) : []
   })
 
-  // --- 2. YENİ EKLENEN: AI MESAJ HAFIZASI ---
-  // Sayfalar arası geçişte mesajlar silinmesin diye burada tutuyoruz.
   const [aiChatHistory, setAiChatHistory] = useState([]);
 
   const navigate = useNavigate()
   const location = useLocation()
 
-  // KARANLIK MODU UYGULA
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark')
@@ -44,7 +41,6 @@ function App() {
     }
   }, [isDarkMode])
 
-  // Kullanıcı kontrolü
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
@@ -52,7 +48,6 @@ function App() {
     }
   }, [])
 
-  // Geçmiş kaydetme
   useEffect(() => {
     localStorage.setItem('riskHistory', JSON.stringify(history))
   }, [history])
@@ -65,13 +60,13 @@ function App() {
 
   const handleLogout = () => {
     setUser(null)
-    // Çıkış yapınca sohbet geçmişini de temizleyelim ki yeni giren görmesin
     setAiChatHistory([]); 
     localStorage.removeItem('user')
     navigate('/login')
   }
 
-  const saveSurveyResult = (result) => {
+  // --- 1. DÜZELTİLEN KISIM: Yönlendirme adresi esnek hale getirildi ---
+  const saveSurveyResult = (result, redirectTo = '/dashboard') => {
     const newRecord = {
       id: Date.now(),
       date: new Date().toISOString(),
@@ -79,10 +74,9 @@ function App() {
     }
     const updatedHistory = [...history, newRecord]
     setHistory(updatedHistory)
-    navigate('/dashboard')
+    navigate(redirectTo) // Artık nereyi istersek oraya gidecek!
   }
 
-  // GEÇMİŞİ TEMİZLEME FONKSİYONU
   const handleClearHistory = () => {
     if(window.confirm("Tüm test geçmişini silmek istediğine emin misin?")) {
         setHistory([]);
@@ -91,10 +85,10 @@ function App() {
   }
 
   const navItems = [
-    { id: 'dashboard', label: 'Ana Sayfa', icon: Home },
-    { id: 'doctors', label: 'Doktorlar', icon: Stethoscope },
-    { id: 'ai', label: 'AI Destek', icon: MessageSquare },
-    { id: 'settings', label: 'Profil', icon: User } 
+    { id: 'dashboard', label: 'Ana Sayfa', icon: Home, tourClass: '' }, 
+    { id: 'doctors', label: 'Doktorlar', icon: Stethoscope, tourClass: 'tour-harita' },
+    { id: 'ai', label: 'AI Destek', icon: MessageSquare, tourClass: 'tour-ai' },
+    { id: 'settings', label: 'Profil', icon: User, tourClass: 'tour-profil' } 
   ]
 
   if (!user) {
@@ -108,10 +102,13 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300 pb-20">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-300 pb-20 relative">
       
       <Header /> 
 
+      {/* KARŞILAMA TURU COMPONENTİ */}
+      <OnboardingTour />
+      
       <div className="container mx-auto px-4 py-6 max-w-5xl">
         <Routes>
           <Route path="/dashboard" element={
@@ -125,8 +122,6 @@ function App() {
           <Route path="/survey" element={<SurveyPage onSave={saveSurveyResult} onCancel={() => navigate('/dashboard')} />} />
           <Route path="/doctors" element={<DoctorsPage />} />
           
-          {/* --- 3. GÜNCELLENEN KISIM: AI PAGE PROPS --- */}
-          {/* Artık hem kullanıcıyı hem de mesaj geçmişini sayfaya gönderiyoruz */}
           <Route path="/ai" element={
             <AiPage 
                 userData={user} 
@@ -134,7 +129,6 @@ function App() {
                 setMessages={setAiChatHistory} 
             />
           } />
-          {/* ------------------------------------------ */}
           
           <Route path="/settings" element={
             <SettingsPage 
@@ -165,7 +159,7 @@ function App() {
                     onClick={() => navigate(`/${item.id}`)}
                     className={`
                       relative flex flex-col items-center justify-center w-full h-full space-y-1
-                      transition-all duration-300 group
+                      transition-all duration-300 group ${item.tourClass}
                       ${isActive 
                         ? 'text-purple-600 dark:text-purple-400' 
                         : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}

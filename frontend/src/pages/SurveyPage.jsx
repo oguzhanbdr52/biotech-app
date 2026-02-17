@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { CheckCircle, AlertCircle, ChevronRight, Activity, AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom'; 
+import { CheckCircle, AlertCircle, ChevronRight, Activity, AlertTriangle, MapPin } from 'lucide-react'; 
 
 export default function SurveyPage({ onSave }) {
+  const navigate = useNavigate(); 
+
   const [surveyStep, setSurveyStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const [showResult, setShowResult] = useState(false);
   const [resultData, setResultData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // --- 10 ADET DETAYLI RİSK SORUSU ---
   const surveyQuestions = [
     { 
       id: 1, 
@@ -103,13 +105,20 @@ export default function SurveyPage({ onSave }) {
     }
   };
 
+  // SADECE KAYDET VE ÇIK (Dashboard'a gider)
   const handleComplete = () => {
     if (onSave && resultData) {
-      onSave(resultData);
+      onSave(resultData, '/dashboard'); 
     }
   };
 
-  // --- ORTAK UYARI BİLEŞENİ (Hem soruda hem sonuçta kullanmak için) ---
+  // --- 1. DÜZELTİLEN KISIM: KAYDET VE DOKTORLARA GİT ---
+  const handleFindDoctor = () => {
+    if (onSave && resultData) {
+      onSave(resultData, '/doctors'); 
+    }
+  };
+
   const DisclaimerBox = () => (
     <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-r-xl shadow-sm flex items-start gap-4">
         <div className="bg-yellow-100 p-2 rounded-full shrink-0">
@@ -126,12 +135,10 @@ export default function SurveyPage({ onSave }) {
     </div>
   );
 
-  // --- SONUÇ EKRANI ---
   if (showResult && resultData) {
     return (
       <div className="space-y-6 animate-fadeIn pb-24">
         
-        {/* Sonuç Ekranında da Uyarıyı Gösteriyoruz */}
         <DisclaimerBox />
 
         <div className={`rounded-3xl shadow-2xl p-8 text-white relative overflow-hidden ${resultData.riskLevel === 'yüksek' ? 'bg-gradient-to-br from-red-500 to-orange-600' : (resultData.riskLevel === 'orta' ? 'bg-gradient-to-br from-yellow-400 to-orange-500' : 'bg-gradient-to-br from-emerald-400 to-green-600')}`}>
@@ -159,16 +166,28 @@ export default function SurveyPage({ onSave }) {
             </div>
         </div>
 
-        <button onClick={handleComplete} className="w-full bg-white border-2 border-purple-100 text-purple-600 py-4 rounded-xl font-black text-lg shadow-lg hover:bg-purple-50 transition-all flex items-center justify-center group">
-            <Activity className="mr-2 w-6 h-6" />
-            Anlaşıldı, Kaydet ve Çık
-            <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-        </button>
+        <div className="flex flex-col sm:flex-row gap-4 w-full">
+            <button onClick={handleComplete} className="flex-1 bg-white border-2 border-purple-100 text-purple-600 py-4 rounded-xl font-black text-lg shadow-lg hover:bg-purple-50 transition-all flex items-center justify-center group">
+                <Activity className="mr-2 w-6 h-6" />
+                Kaydet ve Çık
+                <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </button>
+
+            {/* --- 2. DÜZELTİLEN KISIM: Butonun onClick olayı güncellendi --- */}
+            <button 
+                type="button"
+                onClick={handleFindDoctor} 
+                className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-black py-4 rounded-xl shadow-lg shadow-red-500/30 transform hover:scale-[1.02] transition-all text-lg"
+            >
+                <MapPin className="w-6 h-6 animate-bounce" />
+                En Yakın Uzmanı Bul
+            </button>
+        </div>
+
       </div>
     );
   }
 
-  // --- SORU EKRANI ---
   return (
     <div className="bg-white p-6 md:p-8 rounded-3xl shadow-xl animate-fadeIn relative overflow-hidden min-h-[500px] flex flex-col">
        
@@ -179,10 +198,8 @@ export default function SurveyPage({ onSave }) {
            </div>
        ) : (
            <>
-               {/* --- BURASI YENİ: HER SORUNUN ÜSTÜNDE UYARI KUTUSU --- */}
                <DisclaimerBox />
 
-               {/* İlerleme Çubuğu */}
                <div className="relative w-full h-3 bg-gray-100 rounded-full mb-6 overflow-hidden">
                    <div 
                      className="h-full bg-gradient-to-r from-purple-500 to-pink-500 transition-all duration-500 ease-out rounded-full"

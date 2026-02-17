@@ -22,7 +22,14 @@ export default function HomePage({ user, history, onStartSurvey }) {
          <Heart className="w-12 h-12 animate-bounce mb-4" fill="currentColor" />
          <h1 className="text-3xl font-black mb-2">Merhaba {user.name}, Sağlığına Sahip Çık! 💪</h1>
          <p className="text-lg opacity-90 mb-6">Son anketinden {latest ? Math.floor((new Date() - new Date(latest.date)) / (1000 * 60 * 60 * 24)) : 0} gün geçti.</p>
-         <button onClick={onStartSurvey} className="bg-white text-pink-600 px-6 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform flex items-center">Yeni Anket Başlat <ChevronRight className="ml-2 w-4 h-4"/></button>
+         
+         {/* --- DÜZELTİLEN KISIM: 'tour-anket' class'ı bu butona eklendi --- */}
+         <button 
+           onClick={onStartSurvey} 
+           className="bg-white text-pink-600 px-6 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform flex items-center tour-anket"
+         >
+           Yeni Anket Başlat <ChevronRight className="ml-2 w-4 h-4"/>
+         </button>
       </div>
 
       {/* İSTATİSTİK KARTLARI */}
@@ -54,12 +61,10 @@ export default function HomePage({ user, history, onStartSurvey }) {
           </div>
       </div>
 
-      {/* --- GRAFİK ALANI (DÜZENLENDİ) --- */}
-      {/* bg-white dark:bg-gray-800 yaparak karanlık modda koyu gri olmasını sağladık */}
+      {/* --- GRAFİK ALANI --- */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-6 border border-gray-100 dark:border-gray-700 transition-colors duration-300">
           <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-black text-gray-800 dark:text-white flex items-center">
-                {/* İkon arka planı da karanlık moda uyumlu hale geldi */}
                 <div className="bg-purple-100 dark:bg-purple-900/30 p-2 rounded-lg mr-3">
                     <BarChart3 className="w-6 h-6 text-purple-600 dark:text-purple-400" />
                 </div>
@@ -69,14 +74,13 @@ export default function HomePage({ user, history, onStartSurvey }) {
           <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={displayData} margin={{ left: -10, right: 10, top: 10, bottom: 0 }}>
-                      {/* Izgaralar daha silik yapıldı */}
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" strokeOpacity={0.2} />
                       
                       <XAxis 
                         dataKey="date" 
                         axisLine={false} 
                         tickLine={false} 
-                        tick={{fontSize: 9, fill: '#9ca3af'}} // Yazı rengi gri (nötr)
+                        tick={{fontSize: 9, fill: '#9ca3af'}} 
                         dy={10} 
                         interval="preserveStartEnd" 
                       />
@@ -87,21 +91,20 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         domain={[0, 100]} 
                         axisLine={false} 
                         tickLine={false} 
-                        tick={{fontSize: 10, fill: '#9ca3af'}} // Yazı rengi gri (nötr)
+                        tick={{fontSize: 10, fill: '#9ca3af'}} 
                         ticks={[0, 20, 40, 60, 80, 100]} 
                         width={30} 
                       />
                       
-                      {/* Tooltip stilini de yumuşattık */}
                       <Tooltip 
                         contentStyle={{
                             borderRadius: '12px', 
                             border: 'none', 
                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                            backgroundColor: 'rgba(255, 255, 255, 0.95)', // Hafif transparan beyaz
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)', 
                             color: '#1f2937'
                         }} 
-                        cursor={{stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '4 4'}} // Çizgi rengi mor
+                        cursor={{stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '4 4'}} 
                         formatter={(value) => [`%${value}`, 'Risk Puanı']} 
                       />
                       

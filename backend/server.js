@@ -253,7 +253,46 @@ app.post('/api/chat', async (req, res) => {
         });
     }
 });
+// ================================================================
+// --- 5. BİLDİRİMLER (YENİ EKLENEN KISIM) ---
+// ================================================================
+app.get('/api/notifications/:userId', async (req, res) => {
+    try {
+        // En son yapılan anketi bul (Tarihe göre tersten sırala, ilkini al)
+        const lastSurvey = await Survey.findOne({ userId: req.params.userId }).sort({ date: -1 });
+        const notifications = [];
 
+        if (!lastSurvey) {
+            // Durum 1: Kullanıcı hiç anket yapmamış
+            notifications.push({
+                id: 'first-survey',
+                message: "⚠️ Henüz hiç risk analizi yapmadınız. Sağlık durumunuzu öğrenmek için hemen testi çözün!",
+                type: "urgent"
+            });
+        } else {
+            // Durum 2: Anket yapmış, süresine bakalım
+            const lastDate = new Date(lastSurvey.date);
+            const today = new Date();
+            
+            // Aradaki zaman farkını bul (Milisaniye -> Gün)
+            const diffTime = Math.abs(today - lastDate);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays >= 30) {
+                notifications.push({
+                    id: 'renew-survey',
+                    message: `⏳ Son testinizin üzerinden ${diffDays} gün geçti. Güncel sağlık durumunuz için anketi yenileyin.`,
+                    type: "warning"
+                });
+            }
+        }
+
+        res.json(notifications);
+    } catch (error) {
+        console.error("Bildirim hatası:", error);
+        res.status(500).json([]);
+    }
+});
 // ================================================================
 // SERVER BAŞLATMA
 // ================================================================

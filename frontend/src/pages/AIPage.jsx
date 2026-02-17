@@ -12,8 +12,15 @@ export default function AiPage({ userData, messages, setMessages }) {
   const [isSpeaking, setIsSpeaking] = useState(false);   
   
   const endRef = useRef(null);
+  const utteranceRef = useRef(null); // --- YENİ: Tarayıcının sesi silmesini engelleyen kalkan! ---
 
-  // --- İLK AÇILIŞ ---
+  const suggestedQuestions = [
+    "Kendi kendine muayene nasıl yapılır?",
+    "Riskimi nasıl düşürebilirim?",
+    "Hangi besinler koruyucudur?",
+    "Mamografi ne sıklıkla çekilmeli?"
+  ];
+
   useEffect(() => {
     if (messages.length === 0) {
       setMessages([
@@ -25,23 +32,45 @@ export default function AiPage({ userData, messages, setMessages }) {
       ]);
     }
     return () => window.speechSynthesis.cancel();
-  }, [messages.length, setMessages, userName]); // Bağımlılıklar eklendi
+  }, [messages.length, setMessages, userName]); 
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // --- SESLİ OKUMA MOTORU ---
+  // --- DÜZELTİLEN SESLİ OKUMA MOTORU (ZIRHLI VERSİYON) ---
   const speakText = (text) => {
-    window.speechSynthesis.cancel(); 
+    if (!('speechSynthesis' in window)) {
+        console.error("Tarayıcı sesli okumayı desteklemiyor.");
+        return;
+    }
+
+    window.speechSynthesis.cancel(); // Önceki yarım kalan sesleri temizle
+    
     const utterance = new SpeechSynthesisUtterance(text);
+    utteranceRef.current = utterance; // Chrome bug'ını ezen hamle (Garbage Collection'ı durdurur)
+
     utterance.lang = 'tr-TR'; 
+    utterance.rate = 1.0; // Okuma hızı
+    
+    // Sesleri bul
+    const voices = window.speechSynthesis.getVoices();
+    const turkishVoice = voices.find(voice => voice.lang.includes('tr'));
+    if (turkishVoice) utterance.voice = turkishVoice;
+
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
+    utterance.onerror = (e) => {
+        console.error('Sesli okuma hatası:', e);
+        setIsSpeaking(false);
+    };
+
+    // Asenkron işlemlerde tarayıcının bloklamasını önlemek için ufak bir gecikme
+    setTimeout(() => {
+        window.speechSynthesis.speak(utterance);
+    }, 100);
   };
 
-  // --- BACKEND İSTEĞİ ---
   const fetchBotResponse = async (userMessage) => {
     try {
       const res = await axios.post('http://localhost:5000/api/chat', { 
@@ -55,24 +84,33 @@ export default function AiPage({ userData, messages, setMessages }) {
     }
   };
 
-  // --- 1. YAZILI MESAJ GÖNDERME (SESSİZ) ---
-  const handleTextSubmit = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
-
-    const userText = input;
-    setInput(""); 
+  const sendMessage = async (text, isVoice = false) => {
+    if (!text.trim() || loading) return;
     setLoading(true);
-    
-    setMessages(prev => [...prev, { id: Date.now(), text: userText, sender: "user" }]);
     window.speechSynthesis.cancel(); 
 
-    const botReply = await fetchBotResponse(userText);
+    setMessages(prev => [...prev, { id: Date.now(), text: text, sender: "user" }]);
+
+    const botReply = await fetchBotResponse(text);
     setMessages(prev => [...prev, { id: Date.now() + 1, text: botReply, sender: "bot" }]);
     setLoading(false);
+
+    if (isVoice) {
+      speakText(botReply);
+    }
   };
 
-  // --- 2. SESLİ MESAJ GÖNDERME (SESLİ CEVAP) ---
+  const handleTextSubmit = (e) => {
+    e.preventDefault();
+    const userText = input;
+    setInput(""); 
+    sendMessage(userText, false); 
+  };
+
+  const handleChipClick = (text) => {
+    sendMessage(text, false); 
+  };
+
   const handleVoiceInput = () => {
     if (isSpeaking) {
         window.speechSynthesis.cancel();
@@ -94,16 +132,7 @@ export default function AiPage({ userData, messages, setMessages }) {
     
     recognition.onresult = async (event) => {
         const transcript = event.results[0][0].transcript;
-        
-        setMessages(prev => [...prev, { id: Date.now(), text: transcript, sender: "user" }]);
-        setLoading(true);
-
-        const botReply = await fetchBotResponse(transcript);
-
-        setMessages(prev => [...prev, { id: Date.now() + 1, text: botReply, sender: "bot" }]);
-        setLoading(false);
-
-        speakText(botReply);
+        sendMessage(transcript, true); 
     };
 
     recognition.onerror = (event) => {
@@ -117,7 +146,6 @@ export default function AiPage({ userData, messages, setMessages }) {
   return (
     <div className="space-y-6 animate-fadeIn pb-24 h-[calc(100vh-140px)] flex flex-col">
        
-       {/* HEADER */}
        <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-6 rounded-3xl shadow-lg text-white shrink-0 relative overflow-hidden">
           <div className="relative z-10 flex items-center justify-between">
              <div className="flex items-center">
@@ -131,43 +159,60 @@ export default function AiPage({ userData, messages, setMessages }) {
           </div>
        </div>
 
-       {/* CHAT ALANI */}
        <div className="flex-1 bg-white dark:bg-gray-800 rounded-3xl shadow-lg border border-gray-100 dark:border-gray-700 overflow-hidden relative flex flex-col">
           
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-20"> 
+          <div className="flex-1 overflow-y-auto p-4 space-y-5 pb-32"> 
              {messages.map((m) => (
-                <div key={m.id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                   <div className={`
-                      max-w-[80%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap
-                      ${m.sender === 'user' 
-                        ? 'bg-purple-600 text-white rounded-tr-none' 
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-tl-none'}
-                   `}>
-                      {m.text}
-                   </div>
+                <div key={m.id} className="space-y-3">
+                    <div className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`
+                          max-w-[80%] p-3 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap shadow-sm
+                          ${m.sender === 'user' 
+                            ? 'bg-purple-600 text-white rounded-tr-none' 
+                            : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-tl-none'}
+                        `}>
+                          {m.text}
+                        </div>
+                    </div>
                 </div>
              ))}
 
              {loading && (
                 <div className="flex justify-start">
-                   <div className="bg-gray-100 dark:bg-gray-700 p-3 rounded-2xl rounded-tl-none text-xs text-gray-500 flex items-center gap-2">
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                   <div className="bg-gray-100 dark:bg-gray-700 p-3 rounded-2xl rounded-tl-none text-xs text-gray-500 flex items-center gap-2 shadow-sm">
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"></div>
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: '0.15s'}}></div>
+                      <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{animationDelay: '0.3s'}}></div>
                    </div>
                 </div>
              )}
              <div ref={endRef} />
           </div>
 
-          {/* INPUT ALANI */}
-          <form onSubmit={handleTextSubmit} className="absolute bottom-4 left-4 right-4 flex gap-2 bg-white dark:bg-gray-800 pt-2 items-center">
-             
+          {messages.length === 1 && (
+            <div 
+              className="absolute bottom-[84px] left-4 right-4 flex gap-2 overflow-x-auto animate-fadeIn z-10 pb-2 [&::-webkit-scrollbar]:hidden"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }} 
+            >
+              {suggestedQuestions.map((q, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleChipClick(q)}
+                  disabled={loading}
+                  className="whitespace-nowrap flex-shrink-0 text-[13px] font-bold px-4 py-2.5 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-gray-600 rounded-2xl hover:bg-purple-50 dark:hover:bg-gray-700 transition-all shadow-md disabled:opacity-50 flex items-center group"
+                >
+                  <span className="mr-2 opacity-70 group-hover:scale-125 transition-transform">💡</span> {q}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleTextSubmit} className="absolute bottom-4 left-4 right-4 flex gap-2 bg-white dark:bg-gray-800 items-center z-20">
              <button
                 type="button"
                 onClick={handleVoiceInput}
                 disabled={loading}
-                className={`p-3 rounded-xl transition-all duration-300 disabled:opacity-50 ${
+                className={`p-3 rounded-xl transition-all duration-300 disabled:opacity-50 shadow-sm ${
                     isListening 
                     ? 'bg-red-500 text-white animate-pulse' 
                     : isSpeaking 
@@ -184,13 +229,13 @@ export default function AiPage({ userData, messages, setMessages }) {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={isListening ? "Dinliyorum..." : "Yazın veya konuşun..."}
                 disabled={loading}
-                className="flex-1 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50" 
+                className="flex-1 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-600 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50 shadow-inner" 
              />
              
              <button 
                 type="submit" 
                 disabled={loading || !input.trim()}
-                className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 transition-colors disabled:opacity-50"
+                className="bg-purple-600 text-white p-3 rounded-xl hover:bg-purple-700 transition-colors disabled:opacity-50 shadow-md"
              >
                 <Send className="w-5 h-5" />
              </button>
