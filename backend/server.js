@@ -1,7 +1,7 @@
 // ================================================================
 // SERVER.JS - BIOTECH BACKEND (MASTER VERSION + UPDATE PROFILE)
 // ================================================================
-// Özellikler: MongoDB, Auth, Anket, Profil Güncelleme, Llama 3.1
+// Özellikler: MongoDB, Auth, Anket, Profil Güncelleme, Llama 3.1, 2FA
 // ================================================================
 
 require('dotenv').config(); 
@@ -9,7 +9,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const axios = require('axios'); // Ollama ile iletişim için
+const axios = require('axios'); 
+const nodemailer = require('nodemailer'); 
 
 const app = express();
 const PORT = 5000;
@@ -27,11 +28,14 @@ mongoose.connect('mongodb://127.0.0.1:27017/biotech_app')
 // VERİ MODELLERİ (SCHEMAS)
 // ================================================================
 
-// 1. Kullanıcı Modeli
+// 1. Kullanıcı Modeli (2FA eklendi)
 const UserSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, unique: true, required: true },
-  password: { type: String, required: true }
+  password: { type: String, required: true },
+  resetCode: { type: String, default: null },
+  twoFactorEnabled: { type: Boolean, default: false }, // <-- 2FA Açık mı?
+  twoFactorCode: { type: String, default: null }       // <-- 2FA Kodu buraya gelecek
 });
 const User = mongoose.model('User', UserSchema);
 
@@ -75,7 +79,16 @@ const calculateRiskLogic = (answers) => {
 // API ENDPOINTLERİ (ROUTES)
 // ================================================================
 
-// --- 1. KULLANICI İŞLEMLERİ (KAYIT & GİRİŞ) ---
+// --- MAİL GÖNDERME MOTORU ---
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: 'biotech.proje@gmail.com', 
+    pass: 'kdqujtkvfqlchscu' 
+  }
+});
+
+// --- 1. KULLANICI İŞLEMLERİ (KAYIT, GİRİŞ VE 2FA) ---
 
 // Kayıt Ol
 app.post('/api/register', async (req, res) => {
@@ -94,49 +107,172 @@ app.post('/api/register', async (req, res) => {
     }
 });
 
-// Giriş Yap
+// AKILLI GİRİŞ YAP (2FA KONTROLLÜ)
 app.post('/api/login', async (req, res) => {
     try {
-        const { email, password } = req.body;
+        // isTrustedDevice = Bu cihaz daha önce hatırlandı mı?
+        const { email, password, isTrustedDevice } = req.body;
         const user = await User.findOne({ email, password });
         
-        if (user) {
-            res.json(user);
-        } else {
-            res.status(401).json({ error: "Hatalı email veya şifre girdiniz." });
+        if (!user) {
+            return res.status(401).json({ error: "Hatalı email veya şifre girdiniz." });
         }
+
+        // --- 2FA KONTROLÜ ---
+        // Eğer adamın 2FA'sı açıksa ve cihaz daha önce kaydedilmediyse:
+        if (user.twoFactorEnabled && !isTrustedDevice) {
+            // Güvenlik Kodu Üret ve Kaydet
+            const code = Math.floor(100000 + Math.random() * 900000).toString();
+            user.twoFactorCode = code;
+            await user.save();
+
+            // Kodu Mail At
+            const mailOptions = {
+                from: 'biotech.proje@gmail.com',
+                to: email,
+                subject: 'BioTech - Güvenlik Kodu (2FA) 🛡️',
+                html: `
+                  <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f9fafb; border-radius: 10px;">
+                    <h2 style="color: #059669;">BioTech 2 Adımlı Doğrulama</h2>
+                    <p>Merhaba <b>${user.name}</b>,</p>
+                    <p>Yeni bir cihazdan giriş yapmaya çalıştığınızı fark ettik. Güvenliğiniz için giriş kodunuz:</p>
+                    <h3 style="background-color: #d1fae5; padding: 10px; text-align: center; letter-spacing: 5px; color: #047857; border-radius: 5px;">${code}</h3>
+                    <p style="font-size: 12px; color: #6b7280;">Eğer bu girişi siz yapmadıysanız lütfen şifrenizi hemen değiştirin.</p>
+                  </div>
+                `
+            };
+            await transporter.sendMail(mailOptions);
+
+            // 206 Kodu (Kısmi İçerik): "Şifre doğru ama 2FA kodu lazım" demek
+            return res.status(206).json({ require2FA: true, message: "Güvenlik kodu e-postanıza gönderildi." });
+        }
+
+        // 2FA kapalıysa veya cihaz hatırlanmışsa DİREKT İÇERİ AL
+        res.json(user);
     } catch (error) {
+        console.error("Login hatası:", error);
         res.status(500).json({ error: "Giriş işlemi başarısız." });
     }
 });
 
-// --- [YENİ EKLENDİ] PROFİL GÜNCELLEME ---
+// --- 2FA KODUNU DOĞRULAMA ---
+app.post('/api/verify-2fa', async (req, res) => {
+    const { email, code } = req.body;
+    try {
+        const user = await User.findOne({ email, twoFactorCode: code });
+        if (!user) {
+            return res.status(400).json({ error: "Geçersiz veya süresi dolmuş kod." });
+        }
+        
+        // Kod doğruysa temizle ve içeri al
+        user.twoFactorCode = null;
+        await user.save();
+        res.json(user);
+    } catch (error) {
+        console.error("2FA doğrulama hatası:", error);
+        res.status(500).json({ error: "Doğrulama sırasında bir hata oluştu." });
+    }
+});
+
+// --- AYARLARDAN 2FA AÇ/KAPAT ---
+app.put('/api/toggle-2fa', async (req, res) => {
+    const { userId, isEnabled } = req.body;
+    try {
+        const user = await User.findById(userId);
+        if(!user) return res.status(404).json({error: "Kullanıcı bulunamadı"});
+        
+        user.twoFactorEnabled = isEnabled;
+        await user.save();
+        
+        res.json({ message: isEnabled ? "2 Adımlı Doğrulama açıldı 🛡️" : "2 Adımlı Doğrulama kapatıldı ⚠️", user });
+    } catch(err) {
+        console.error("Toggle 2FA hatası:", err);
+        res.status(500).json({error: "Ayar değiştirilemedi."});
+    }
+});
+
+
+// --- ŞİFRE SIFIRLAMA (Şifremi Unuttum) ---
+// 1. Aşama: Şifre Sıfırlama Kodu Gönder
+app.post('/api/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  
+  if (!email) {
+      return res.status(400).json({ error: 'Lütfen bir e-posta adresi girin.' });
+  }
+
+  try {
+      const userExists = await User.findOne({ email });
+      if (!userExists) {
+          return res.status(404).json({ error: 'Sistemde bu e-posta adresine ait bir hesap bulunamadı.' });
+      }
+
+      const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+      userExists.resetCode = resetCode;
+      await userExists.save();
+
+      const mailOptions = {
+        from: 'biotech.proje@gmail.com', 
+        to: email, 
+        subject: 'BioTech - Şifre Sıfırlama Kodu 🔐',
+        html: `
+          <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f9fafb; border-radius: 10px;">
+            <h2 style="color: #db2777;">BioTech Şifre Sıfırlama</h2>
+            <p>Merhaba <b>${userExists.name}</b>,</p>
+            <p>Şifrenizi sıfırlamak için aşağıdaki 6 haneli güvenlik kodunu kullanabilirsiniz:</p>
+            <h3 style="background-color: #f3e8ff; padding: 10px; text-align: center; letter-spacing: 5px; color: #9333ea; border-radius: 5px;">${resetCode}</h3>
+            <p style="font-size: 12px; color: #6b7280;">Eğer bu talebi siz yapmadıysanız lütfen bu maili dikkate almayın.</p>
+          </div>
+        `
+      };
+
+      await transporter.sendMail(mailOptions);
+      res.status(200).json({ message: 'Şifre sıfırlama kodu e-postanıza gönderildi!' });
+  } catch (error) {
+      console.error("Mail gönderme hatası:", error);
+      res.status(500).json({ error: 'Mail gönderilirken sunucuda bir hata oluştu.' });
+  }
+});
+
+// 2. Aşama: YENİ ŞİFREYİ KAYDETME
+app.post('/api/reset-password', async (req, res) => {
+    const { email, code, newPassword } = req.body;
+    try {
+        const user = await User.findOne({ email, resetCode: code });
+        if (!user) return res.status(400).json({ error: 'Girdiğiniz kod hatalı veya süresi dolmuş.' });
+
+        user.password = newPassword;
+        user.resetCode = null; 
+        await user.save();
+
+        res.status(200).json({ message: 'Şifreniz başarıyla değiştirildi! Giriş yapabilirsiniz.' });
+    } catch (error) {
+        console.error("Şifre sıfırlama hatası:", error);
+        res.status(500).json({ error: 'Şifre sıfırlanırken bir hata oluştu.' });
+    }
+});
+
+
+// --- PROFİL GÜNCELLEME ---
 app.put('/api/update-profile', async (req, res) => {
     try {
         const { userId, currentPassword, newPassword, newEmail } = req.body;
 
-        // 1. Kullanıcıyı bul
         const user = await User.findById(userId);
-        if (!user) {
-            return res.status(404).json({ error: "Kullanıcı bulunamadı." });
-        }
+        if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı." });
 
-        // 2. GÜVENLİK: İşlem yapmadan önce eski şifreyi doğrula
         if (user.password !== currentPassword) {
             return res.status(401).json({ error: "Mevcut şifreniz hatalı! İşlem yapılamadı." });
         }
 
         let message = "";
 
-        // 3. Şifre Değişikliği İsteği Varsa
         if (newPassword) {
             user.password = newPassword;
             message = "Şifreniz başarıyla güncellendi.";
         }
 
-        // 4. E-posta Değişikliği İsteği Varsa
         if (newEmail) {
-            // Başkası bu maili kullanıyor mu?
             const emailExists = await User.findOne({ email: newEmail });
             if (emailExists && emailExists._id.toString() !== userId) {
                 return res.status(400).json({ error: "Bu e-posta adresi zaten kullanımda." });
@@ -145,10 +281,7 @@ app.put('/api/update-profile', async (req, res) => {
             message = message ? "Şifre ve E-posta güncellendi." : "E-posta adresiniz güncellendi.";
         }
 
-        // 5. Değişiklikleri Veritabanına Yaz
         await user.save();
-        
-        // Başarılı yanıt dön
         res.json({ message, user });
 
     } catch (error) {
@@ -158,20 +291,11 @@ app.put('/api/update-profile', async (req, res) => {
 });
 
 // --- 2. ANKET VE GEÇMİŞ İŞLEMLERİ ---
-
-// Anket Sonucu Kaydet
 app.post('/api/survey', async (req, res) => {
     try {
         const { userId, answers } = req.body;
         const { percentage, level } = calculateRiskLogic(answers);
-        
-        const newSurvey = new Survey({ 
-            userId, 
-            answers, 
-            riskScore: percentage, 
-            riskLevel: level 
-        });
-        
+        const newSurvey = new Survey({ userId, answers, riskScore: percentage, riskLevel: level });
         await newSurvey.save();
         res.json(newSurvey);
     } catch (error) {
@@ -179,7 +303,6 @@ app.post('/api/survey', async (req, res) => {
     }
 });
 
-// Geçmişi Getir
 app.get('/api/history/:userId', async (req, res) => {
     try {
         const history = await Survey.find({ userId: req.params.userId }).sort({ date: 1 });
@@ -193,7 +316,6 @@ app.get('/api/history/:userId', async (req, res) => {
     }
 });
 
-// Geçmişi Sil
 app.delete('/api/history/:userId', async (req, res) => {
     try {
         await Survey.deleteMany({ userId: req.params.userId });
@@ -209,15 +331,12 @@ app.get('/api/doctors', (req, res) => res.json(doctorsData));
 // ================================================================
 // --- 4. YAPAY ZEKA CHAT ENDPOINT (LLAMA 3.1) ---
 // ================================================================
-
 app.post('/api/chat', async (req, res) => {
     try {
         const { message, userName } = req.body;
-        
         if (!message) return res.json({ reply: "..." });
 
         const activeUser = userName || "Sayın Kullanıcı";
-
         const SYSTEM_PROMPT = `
         KİMLİK:
         Sen BioBot adında, Türkçe'yi mükemmel ve akıcı kullanan profesyonel bir sağlık asistanısın.
@@ -245,36 +364,29 @@ app.post('/api/chat', async (req, res) => {
         });
 
         res.json({ reply: response.data.message.content });
-
     } catch (error) {
         console.error("⚠️ AI MODÜL HATASI:", error.message);
-        res.json({ 
-            reply: "Şu anda sistemlerimizde bir yoğunluk var veya yerel yapay zeka motoruna ulaşılamıyor. Lütfen daha sonra tekrar deneyin." 
-        });
+        res.json({ reply: "Şu anda sistemlerimizde bir yoğunluk var veya yerel yapay zeka motoruna ulaşılamıyor. Lütfen daha sonra tekrar deneyin." });
     }
 });
+
 // ================================================================
-// --- 5. BİLDİRİMLER (YENİ EKLENEN KISIM) ---
+// --- 5. BİLDİRİMLER ---
 // ================================================================
 app.get('/api/notifications/:userId', async (req, res) => {
     try {
-        // En son yapılan anketi bul (Tarihe göre tersten sırala, ilkini al)
         const lastSurvey = await Survey.findOne({ userId: req.params.userId }).sort({ date: -1 });
         const notifications = [];
 
         if (!lastSurvey) {
-            // Durum 1: Kullanıcı hiç anket yapmamış
             notifications.push({
                 id: 'first-survey',
                 message: "⚠️ Henüz hiç risk analizi yapmadınız. Sağlık durumunuzu öğrenmek için hemen testi çözün!",
                 type: "urgent"
             });
         } else {
-            // Durum 2: Anket yapmış, süresine bakalım
             const lastDate = new Date(lastSurvey.date);
             const today = new Date();
-            
-            // Aradaki zaman farkını bul (Milisaniye -> Gün)
             const diffTime = Math.abs(today - lastDate);
             const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
@@ -286,13 +398,13 @@ app.get('/api/notifications/:userId', async (req, res) => {
                 });
             }
         }
-
         res.json(notifications);
     } catch (error) {
         console.error("Bildirim hatası:", error);
         res.status(500).json([]);
     }
 });
+
 // ================================================================
 // SERVER BAŞLATMA
 // ================================================================
