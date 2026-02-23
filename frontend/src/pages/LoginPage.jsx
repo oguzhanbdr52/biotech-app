@@ -35,14 +35,14 @@ export default function LoginPage({ onLogin }) {
         const isTrusted = localStorage.getItem(`trustedDevice_${email}`) === 'true';
         
         // Backend'e giriş isteği at
-        const res = await axios.post('http://localhost:5000/api/login', { 
+        const res = await axios.post('/api/login', { 
             email, 
             password,
             isTrustedDevice: isTrusted
         });
 
-        // Eğer backend "Şifre doğru ama bana 2FA kodu lazım" (206) derse:
-        if (res.status === 206 && res.data.require2FA) {
+        // MÜDAHALE: Artık 206 aramıyoruz. Eğer backend "Bana 2FA kodu lazım" dediyse:
+        if (res.data.require2FA) {
             setShow2FA(true); // 2FA ekranını aç
         } else {
             // Her şey normalse (2FA kapalı veya cihaz hatırlanıyorsa) direkt giriş yap
@@ -62,7 +62,7 @@ export default function LoginPage({ onLogin }) {
       setLoginLoading(true);
 
       try {
-          const res = await axios.post('http://localhost:5000/api/verify-2fa', {
+          const res = await axios.post('/api/verify-2fa', {
               email,
               code: twoFactorCode
           });
@@ -233,7 +233,7 @@ export default function LoginPage({ onLogin }) {
                                   if(!forgotEmail) return;
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('http://localhost:5000/api/forgot-password', { email: forgotEmail });
+                                      const res = await axios.post('/api/forgot-password', { email: forgotEmail });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => setModalStep(2), 1500); 
                                   } catch(error) {
@@ -260,7 +260,7 @@ export default function LoginPage({ onLogin }) {
                                   e.preventDefault();
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('http://localhost:5000/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
+                                      const res = await axios.post('/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => { setShowForgotModal(false); setModalStep(1); setForgotEmail(''); setResetCode(''); setNewPass(''); setForgotMessage(null); }, 3000);
                                   } catch(error) {

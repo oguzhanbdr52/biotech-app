@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { Home, Stethoscope, MessageSquare, User } from 'lucide-react' 
+import axios from 'axios'
 
 // BİLEŞENLERİ İMPORT ET
 import Header from './components/Header'
@@ -14,6 +15,11 @@ import DoctorsPage from './pages/DoctorsPage'
 import AiPage from './pages/AiPage'
 import SettingsPage from './pages/SettingsPage'
 
+// ================================================================
+// 🚀 ÖLÜMSÜZ KOD (GOD MODE)
+// ================================================================
+axios.defaults.baseURL = `http://${window.location.hostname}:5000`;
+
 function App() {
   const [user, setUser] = useState(null)
   
@@ -21,10 +27,8 @@ function App() {
     return localStorage.getItem('theme') === 'dark'
   })
 
-  const [history, setHistory] = useState(() => {
-    const saved = localStorage.getItem('riskHistory')
-    return saved ? JSON.parse(saved) : []
-  })
+  // 1. DÜZELTME: Başlangıçta boş array veriyoruz, veritabanından çekeceğiz.
+  const [history, setHistory] = useState([])
 
   const [aiChatHistory, setAiChatHistory] = useState([]);
 
@@ -41,46 +45,91 @@ function App() {
     }
   }, [isDarkMode])
 
+  // 2. DÜZELTME: Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) MONGODB'den geçmişi çek!
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
-      setUser(JSON.parse(storedUser))
+      const parsedUser = JSON.parse(storedUser);
+      setUser(parsedUser);
+      
+      // Veritabanından o kullanıcının anket geçmişini getir
+      const userId = parsedUser._id || parsedUser.id;
+      if (userId) {
+          axios.get(`/api/history/${userId}`)
+            .then(res => {
+                // MongoDB'den gelen geçmişi sisteme yükle
+                setHistory(res.data.history || []);
+            })
+            .catch(err => console.error("Geçmiş veritabanından çekilemedi:", err));
+      }
     }
   }, [])
-
-  useEffect(() => {
-    localStorage.setItem('riskHistory', JSON.stringify(history))
-  }, [history])
 
   const handleLogin = (userData) => {
     setUser(userData)
     localStorage.setItem('user', JSON.stringify(userData))
+    
+    // Giriş anında geçmişi anında çek ki ana sayfada hemen görünsün
+    const userId = userData._id || userData.id;
+    axios.get(`/api/history/${userId}`)
+        .then(res => setHistory(res.data.history || []))
+        .catch(err => console.error(err));
+
     navigate('/dashboard')
   }
 
   const handleLogout = () => {
     setUser(null)
+    setHistory([]) // Çıkış yapınca geçmişi ekrandan temizle
     setAiChatHistory([]); 
     localStorage.removeItem('user')
     navigate('/login')
   }
 
-  // --- 1. DÜZELTİLEN KISIM: Yönlendirme adresi esnek hale getirildi ---
-  const saveSurveyResult = (result, redirectTo = '/dashboard') => {
-    const newRecord = {
-      id: Date.now(),
-      date: new Date().toISOString(),
-      ...result
+  // 3. DÜZELTME: Anketi çözer çözmez MONGODB'ye kaydet (Tüm cihazlarda görünsün)
+  const saveSurveyResult = async (result, redirectTo = '/dashboard') => {
+    const userId = user?._id || user?.id;
+    if (!userId) return;
+
+    try {
+        // Backend'e gönderiyoruz (Senin backend'in "answers" bekliyor olabilir, 
+        // o yüzden result'u direkt veya answers formatında yolluyoruz)
+        const payload = {
+            userId: userId,
+            answers: result.answers || result 
+        };
+
+        // Veritabanına kaydet
+        await axios.post('/api/survey', payload);
+
+        // Kaydettikten sonra güncel listeyi tekrar çek ki ekran yenilensin
+        const res = await axios.get(`/api/history/${userId}`);
+        setHistory(res.data.history || []);
+
+        navigate(redirectTo);
+    } catch (error) {
+        console.error("Anket buluta kaydedilemedi:", error);
+        
+        // Eğer bulut çökerse eski usul ekrana yansıt (Çökme koruması)
+        const newRecord = { id: Date.now(), date: new Date().toISOString(), ...result }
+        setHistory([...history, newRecord]);
+        navigate(redirectTo);
     }
-    const updatedHistory = [...history, newRecord]
-    setHistory(updatedHistory)
-    navigate(redirectTo) // Artık nereyi istersek oraya gidecek!
   }
 
-  const handleClearHistory = () => {
-    if(window.confirm("Tüm test geçmişini silmek istediğine emin misin?")) {
-        setHistory([]);
-        localStorage.removeItem('riskHistory');
+  // 4. DÜZELTME: Geçmişi silerken MONGODB'den de sil!
+  const handleClearHistory = async () => {
+    if(window.confirm("Tüm test geçmişini kalıcı olarak silmek istediğine emin misin?")) {
+        const userId = user?._id || user?.id;
+        try {
+            if (userId) {
+                await axios.delete(`/api/history/${userId}`);
+            }
+            setHistory([]);
+        } catch (error) {
+            console.error("Buluttan silinemedi:", error);
+            setHistory([]);
+        }
     }
   }
 
@@ -106,7 +155,6 @@ function App() {
       
       <Header /> 
 
-      {/* KARŞILAMA TURU COMPONENTİ */}
       <OnboardingTour />
       
       <div className="container mx-auto px-4 py-6 max-w-5xl">

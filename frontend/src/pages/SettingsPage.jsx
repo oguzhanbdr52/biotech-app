@@ -13,11 +13,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   const [newEmail, setNewEmail] = useState("");
   const [isChangingEmail, setIsChangingEmail] = useState(false);
 
-  // --- 2FA STATE ---
-  // Kullanıcının veritabanındaki 2FA durumunu başlangıç değeri yapıyoruz
   const [is2FAEnabled, setIs2FAEnabled] = useState(user?.twoFactorEnabled || false);
 
-  // --- BİLDİRİM STATE'LERİ ---
   const [notifications, setNotifications] = useState([]);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => {
@@ -29,15 +26,16 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     return localStorage.getItem('userProfileImage') || null;
   });
 
+  // 🚀 DÜZELTME 1: Sahte veriler silindi, kullanıcının verisi yoksa BOŞ ('') bırakıldı!
   const [userData, setUserData] = useState({
     name: user?.name || "Kullanıcı",
     email: user?.email || "email@ornek.com",
     id: user?._id || user?.id, 
-    age: '24',
-    gender: 'Erkek',
-    bloodType: 'A Rh+',
-    weight: '70',
-    height: '175'
+    age: user?.age || '',
+    gender: user?.gender || '',
+    bloodType: user?.bloodType || '',
+    weight: user?.weight || '',
+    height: user?.height || ''
   });
 
   useEffect(() => {
@@ -50,7 +48,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
   const fetchNotifications = async () => {
       try {
-          const res = await axios.get(`http://localhost:5000/api/notifications/${userData.id}`);
+          const res = await axios.get(`/api/notifications/${userData.id}`);
           setNotifications(res.data);
       } catch (err) {
           console.error("Bildirimler alınamadı", err);
@@ -64,27 +62,25 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       if (!newState) setShowNotifDropdown(false); 
   };
 
-  // --- 2FA ŞALTERİNİ KONTROL EDEN FONKSİYON ---
   const handleToggle2FA = async () => {
       const newState = !is2FAEnabled;
-      // Hemen UI'ı güncelleyelim (Kullanıcı beklemesin)
       setIs2FAEnabled(newState);
 
       try {
-          const res = await axios.put('http://localhost:5000/api/toggle-2fa', {
+          const res = await axios.put('/api/toggle-2fa', {
               userId: userData.id,
               isEnabled: newState
           });
-          // Backend'den gelen başarılı mesajı göster (İsteğe bağlı, istersen alert() yapabilirsin)
           console.log(res.data.message);
       } catch (error) {
-          // Hata olursa şalteri eski haline getir
           setIs2FAEnabled(!newState);
           alert("2FA ayarı güncellenirken bir hata oluştu.");
       }
   };
 
+  // 🚀 DÜZELTME 2: BMI Hesaplamasına "Boy ve Kilo Boşsa" koruması eklendi.
   const calculateBMI = () => {
+    if (!userData.height || !userData.weight) return 0;
     const h = parseFloat(userData.height) / 100;
     const w = parseFloat(userData.weight);
     if (!h || !w) return 0;
@@ -93,6 +89,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
   const bmi = calculateBMI();
   const getBmiStatus = (val) => {
+    if (val === 0) return { label: 'Belirtilmemiş', color: 'text-gray-400', bg: 'bg-gray-500' };
     if (val < 18.5) return { label: 'Zayıf', color: 'text-blue-300', bg: 'bg-blue-500' };
     if (val < 25) return { label: 'Normal', color: 'text-green-300', bg: 'bg-green-500' };
     if (val < 30) return { label: 'Kilolu', color: 'text-orange-300', bg: 'bg-orange-500' };
@@ -100,7 +97,25 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   };
   const bmiStatus = getBmiStatus(bmi);
   
-  const handleToggleEdit = () => setIsEditing(!isEditing);
+  // 🚀 DÜZELTME 3: Kaydet butonuna basıldığında profil güncellemeyi (şimdilik yerel, backend destekliyorsa kalıcı) yapar.
+  const handleToggleEdit = async () => {
+    if (isEditing) {
+      try {
+        // Backend'inde bu alanlar varsa veritabanına da kaydeder, yoksa hata vermez.
+        await axios.put('/api/update-profile', { 
+            userId: userData.id, 
+            age: userData.age,
+            gender: userData.gender,
+            bloodType: userData.bloodType,
+            weight: userData.weight,
+            height: userData.height
+        });
+      } catch (error) {
+         console.log("Profil detayı veritabanına kaydedilemedi, yerel olarak tutuluyor.");
+      }
+    }
+    setIsEditing(!isEditing);
+  };
 
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
@@ -121,7 +136,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
+        const res = await axios.put('/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
         alert("✅ " + res.data.message + "\nLütfen yeni e-postanızla tekrar giriş yapın.");
         onLogout(); 
     } catch (error) { alert("Hata: " + (error.response?.data?.error || "Güncelleme yapılamadı.")); } 
@@ -134,7 +149,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
+        const res = await axios.put('/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
         alert("✅ " + res.data.message + "\nGüvenlik nedeniyle çıkış yapılıyor. Lütfen yeni şifrenizle giriş yapın.");
         onLogout(); 
     } catch (error) { alert("❌ Hata: " + (error.response?.data?.error || "Bağlantı hatası.")); } 
@@ -147,23 +162,24 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     }
   };
 
-  // Cihazın güvenilir olup olmadığını kontrol et (Login ekranında kaydetmiştik)
   const isDeviceTrusted = localStorage.getItem(`trustedDevice_${userData.email}`) === 'true';
 
   return (
     <div className="space-y-6 animate-fadeIn pb-24">
       
-      {/* --- ÜST KISIM --- */}
       <div className="bg-gradient-to-br from-indigo-900 via-purple-900 to-gray-900 rounded-[32px] p-6 text-white shadow-2xl relative overflow-visible border border-white/10">
         <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
         
-        {/* BİLDİRİM İKONU */}
-        <div className="absolute top-4 right-4 z-50">
+        <div className="absolute top-4 right-4 z-50 flex items-center gap-2">
+            <button onClick={handleToggleEdit} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all backdrop-blur-md ${isEditing ? 'bg-green-500 hover:bg-green-600 text-white shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white border border-white/10'}`}>
+                {isEditing ? <><Save className="w-3 h-3"/> Kaydet</> : <><Edit2 className="w-3 h-3"/> Düzenle</>}
+            </button>
+
             <div className="relative">
-                <button onClick={() => setShowNotifDropdown(!showNotifDropdown)} className="p-2 bg-white/10 hover:bg-white/20 rounded-xl backdrop-blur-md transition-all border border-white/10">
-                    {!notificationsEnabled ? <BellOff className="w-6 h-6 text-gray-400 opacity-50" /> : (
-                        <><Bell className={`w-6 h-6 ${notifications.length > 0 ? 'text-yellow-300 animate-pulse' : 'text-white'}`} />
-                        {notifications.length > 0 && <span className="absolute top-1 right-1 w-3 h-3 bg-red-500 border-2 border-indigo-900 rounded-full"></span>}</>
+                <button onClick={() => setShowNotifDropdown(!showNotifDropdown)} className="p-1.5 bg-white/10 hover:bg-white/20 rounded-xl backdrop-blur-md transition-all border border-white/10 flex items-center justify-center">
+                    {!notificationsEnabled ? <BellOff className="w-5 h-5 text-gray-400 opacity-50" /> : (
+                        <><Bell className={`w-5 h-5 ${notifications.length > 0 ? 'text-yellow-300 animate-pulse' : 'text-white'}`} />
+                        {notifications.length > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 border-2 border-indigo-900 rounded-full"></span>}</>
                     )}
                 </button>
                 {showNotifDropdown && (
@@ -188,7 +204,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
             </div>
         </div>
 
-        <div className="flex justify-between items-start mb-6 relative z-10 pr-12">
+        <div className="flex justify-between items-start mb-6 relative z-10 pt-8 sm:pt-4"> 
             <div className="flex items-center gap-4">
                 <div className="relative group cursor-pointer w-20 h-20">
                     <div className="w-full h-full rounded-2xl bg-gradient-to-tr from-pink-500 to-purple-500 p-0.5 shadow-lg overflow-hidden relative">
@@ -198,52 +214,54 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
                     <input type="file" accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleImageUpload} />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold leading-tight">{userData.name}</h2>
-                    <p className="text-xs text-purple-200 opacity-70 mb-2">{userData.email}</p>
+                    <h2 className="text-xl font-bold leading-tight pr-4">{userData.name}</h2>
+                    <p className="text-xs text-purple-200 opacity-70 mb-2 truncate max-w-[150px] sm:max-w-none">{userData.email}</p>
                     <div className="flex gap-2">
                          <span className="bg-white/10 px-2 py-0.5 rounded text-[10px] font-bold tracking-wider text-purple-200 border border-white/5">BIOTECH ID</span>
                     </div>
                 </div>
             </div>
-            <button onClick={handleToggleEdit} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${isEditing ? 'bg-green-500 hover:bg-green-600 text-white shadow-lg' : 'bg-white/10 hover:bg-white/20 text-white backdrop-blur-md'}`}>
-                {isEditing ? <><Save className="w-3 h-3"/> Kaydet</> : <><Edit2 className="w-3 h-3"/> Düzenle</>}
-            </button>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 relative z-10">
-            <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center">
+            <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center text-center">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><Droplet className="w-3 h-3"/> Kan Grubu</div>
                 {isEditing ? (
                     <select value={userData.bloodType} onChange={e=>setUserData({...userData, bloodType: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-full">
+                        <option value="" disabled className="text-black">Seçiniz</option>
                         <option className="text-black">A Rh+</option><option className="text-black">A Rh-</option><option className="text-black">B Rh+</option><option className="text-black">B Rh-</option><option className="text-black">AB Rh+</option><option className="text-black">AB Rh-</option><option className="text-black">0 Rh+</option><option className="text-black">0 Rh-</option>
                     </select>
-                ) : <span className="font-bold text-base">{userData.bloodType}</span>}
+                ) : <span className="font-bold text-base">{userData.bloodType || '-'}</span>}
             </div>
             <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><Calendar className="w-3 h-3"/> Yaş</div>
-                {isEditing ? <input type="number" value={userData.age} onChange={e=>setUserData({...userData, age: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-12" /> : <span className="font-bold text-base">{userData.age}</span>}
+                {isEditing ? <input type="number" placeholder="Yaş" value={userData.age} onChange={e=>setUserData({...userData, age: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-14 placeholder-gray-400" /> : <span className="font-bold text-base">{userData.age || '-'}</span>}
             </div>
             <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><UserCheck className="w-3 h-3"/> Cinsiyet</div>
-                {isEditing ? <select value={userData.gender} onChange={e=>setUserData({...userData, gender: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-full"><option className="text-black">Erkek</option><option className="text-black">Kadın</option></select> : <span className="font-bold text-base">{userData.gender}</span>}
+                {isEditing ? (
+                    <select value={userData.gender} onChange={e=>setUserData({...userData, gender: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-full">
+                        <option value="" disabled className="text-black">Seçiniz</option>
+                        <option className="text-black">Erkek</option><option className="text-black">Kadın</option>
+                    </select>
+                ) : <span className="font-bold text-base">{userData.gender || '-'}</span>}
             </div>
             <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><Ruler className="w-3 h-3"/> Boy</div>
-                {isEditing ? <input type="number" value={userData.height} onChange={e=>setUserData({...userData, height: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-12" /> : <span className="font-bold text-base">{userData.height} cm</span>}
+                {isEditing ? <input type="number" placeholder="cm" value={userData.height} onChange={e=>setUserData({...userData, height: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-14 placeholder-gray-400" /> : <span className="font-bold text-base">{userData.height ? `${userData.height} cm` : '-'}</span>}
             </div>
             <div className="bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/5 flex flex-col items-center">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><Scale className="w-3 h-3"/> Kilo</div>
-                {isEditing ? <input type="number" value={userData.weight} onChange={e=>setUserData({...userData, weight: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-12" /> : <span className="font-bold text-base">{userData.weight} kg</span>}
+                {isEditing ? <input type="number" placeholder="kg" value={userData.weight} onChange={e=>setUserData({...userData, weight: e.target.value})} className="bg-white/10 rounded text-sm p-1 text-center font-bold outline-none text-white w-14 placeholder-gray-400" /> : <span className="font-bold text-base">{userData.weight ? `${userData.weight} kg` : '-'}</span>}
             </div>
             <div className="bg-white/10 p-2.5 rounded-2xl backdrop-blur-sm border border-white/10 flex flex-col items-center relative overflow-hidden">
                 <div className="flex items-center gap-1 text-[10px] text-purple-200 mb-1 opacity-70"><Activity className="w-3 h-3"/> BMI</div>
-                <span className="font-black text-lg">{bmi}</span>
+                <span className="font-black text-lg">{bmi > 0 ? bmi : '-'}</span>
                 <span className={`text-[8px] font-bold uppercase ${bmiStatus.color}`}>{bmiStatus.label}</span>
             </div>
         </div>
       </div>
 
-      {/* --- GÜVENLİK --- */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors">
         <h3 className="px-6 pt-5 pb-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Hesap Güvenliği</h3>
         
@@ -298,7 +316,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
             )}
         </div>
 
-        {/* --- BAĞLANMIŞ 2FA ŞALTERİ --- */}
         <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
             <div className="flex items-center gap-3">
                 <div className={`p-2 rounded-xl transition-colors ${is2FAEnabled ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500'}`}>
@@ -315,7 +332,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
             </label>
         </div>
 
-         {/* --- CİHAZ GÜVENİ KONTROLÜ (Aktif Cihaz) --- */}
          <div className="p-4 flex items-center justify-between opacity-80">
             <div className="flex items-center gap-3">
                 <div className="p-2 rounded-xl border border-gray-200 dark:border-gray-600">
@@ -326,15 +342,12 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
                      <p className="text-[10px] text-gray-500">Mevcut Oturum</p>
                 </div>
             </div>
-            {isDeviceTrusted && (
-                <div className="flex items-center gap-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 px-2 py-1 rounded text-[10px] font-bold border border-green-200 dark:border-green-800">
-                    <ShieldCheck className="w-3 h-3"/> Güvenilen Cihaz
-                </div>
-            )}
+            <div className="flex items-center gap-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 px-2 py-1 rounded text-[10px] font-bold border border-green-200 dark:border-green-800">
+                <ShieldCheck className="w-3 h-3"/> Güvenilen Cihaz
+            </div>
          </div>
       </div>
 
-      {/* --- UYGULAMA AYARLARI --- */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors">
         <h3 className="px-6 pt-5 pb-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Uygulama</h3>
         <div onClick={toggleNotifications} className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer transition-colors">

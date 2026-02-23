@@ -1,0 +1,48 @@
+# Query: localhost:5000
+# ContextLines: 1
+
+10 sonuç - 4 dosya
+
+C:\Users\oguzh\Desktop\biotech-proje\frontend\src\pages\AIPage.jsx:
+  75      try {
+  76:       const res = await axios.post('http://10.69.152.243:5000,/api/chat', { 
+  77          message: userMessage,
+
+C:\Users\oguzh\Desktop\biotech-proje\frontend\src\pages\LoginPage.jsx:
+   37          // Backend'e giriş isteği at
+   38:         const res = await axios.post('http://10.69.152.243:5000,/api/login', { 
+   39              email, 
+
+   64        try {
+   65:           const res = await axios.post('http://10.69.152.243:5000,/api/verify-2fa', {
+   66                email,
+
+  235                                    try {
+  236:                                       const res = await axios.post('http://10.69.152.243:5000,/api/forgot-password', { email: forgotEmail });
+  237                                        setForgotMessage({ type: 'success', text: res.data.message });
+
+  262                                    try {
+  263:                                       const res = await axios.post('http://10.69.152.243:5000,/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
+  264                                        setForgotMessage({ type: 'success', text: res.data.message });
+
+C:\Users\oguzh\Desktop\biotech-proje\frontend\src\pages\RegisterPage.jsx:
+  26          // GERÇEK BACKEND BAĞLANTISI (MongoDB'ye Kayıt)
+  27:         const res = await axios.post('http://10.69.152.243:5000,/api/register', { 
+  28              name, 
+
+C:\Users\oguzh\Desktop\biotech-proje\frontend\src\pages\SettingsPage.jsx:
+   52        try {
+   53:           const res = await axios.get(`http://10.69.152.243:5000,/api/notifications/${userData.id}`);
+   54            setNotifications(res.data);
+
+   73        try {
+   74:           const res = await axios.put('http://10.69.152.243:5000,/api/toggle-2fa', {
+   75                userId: userData.id,
+
+  123      try {
+  124:         const res = await axios.put('http://10.69.152.243:5000,/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
+  125          alert("✅ " + res.data.message + "\nLütfen yeni e-postanızla tekrar giriş yapın.");
+
+  136      try {
+  137:         const res = await axios.put('http://10.69.152.243:5000,/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
+  138          alert("✅ " + res.data.message + "\nGüvenlik nedeniyle çıkış yapılıyor. Lütfen yeni şifrenizle giriş yapın.");

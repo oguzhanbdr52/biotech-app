@@ -12,7 +12,7 @@ export default function AiPage({ userData, messages, setMessages }) {
   const [isSpeaking, setIsSpeaking] = useState(false);   
   
   const endRef = useRef(null);
-  const utteranceRef = useRef(null); // --- YENİ: Tarayıcının sesi silmesini engelleyen kalkan! ---
+  const utteranceRef = useRef(null); 
 
   const suggestedQuestions = [
     "Kendi kendine muayene nasıl yapılır?",
@@ -38,22 +38,20 @@ export default function AiPage({ userData, messages, setMessages }) {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // --- DÜZELTİLEN SESLİ OKUMA MOTORU (ZIRHLI VERSİYON) ---
   const speakText = (text) => {
     if (!('speechSynthesis' in window)) {
         console.error("Tarayıcı sesli okumayı desteklemiyor.");
         return;
     }
 
-    window.speechSynthesis.cancel(); // Önceki yarım kalan sesleri temizle
+    window.speechSynthesis.cancel(); 
     
     const utterance = new SpeechSynthesisUtterance(text);
-    utteranceRef.current = utterance; // Chrome bug'ını ezen hamle (Garbage Collection'ı durdurur)
+    utteranceRef.current = utterance; 
 
     utterance.lang = 'tr-TR'; 
-    utterance.rate = 1.0; // Okuma hızı
+    utterance.rate = 1.0; 
     
-    // Sesleri bul
     const voices = window.speechSynthesis.getVoices();
     const turkishVoice = voices.find(voice => voice.lang.includes('tr'));
     if (turkishVoice) utterance.voice = turkishVoice;
@@ -65,7 +63,6 @@ export default function AiPage({ userData, messages, setMessages }) {
         setIsSpeaking(false);
     };
 
-    // Asenkron işlemlerde tarayıcının bloklamasını önlemek için ufak bir gecikme
     setTimeout(() => {
         window.speechSynthesis.speak(utterance);
     }, 100);
@@ -73,14 +70,14 @@ export default function AiPage({ userData, messages, setMessages }) {
 
   const fetchBotResponse = async (userMessage) => {
     try {
-      const res = await axios.post('http://localhost:5000/api/chat', { 
+      const res = await axios.post('/api/chat', { 
         message: userMessage,
         userName: userName
       });
       return res.data.reply;
     } catch (error) {
       console.error('API Hatası:', error);
-      return "Bağlantı hatası oluştu.";
+      return `Hata Raporu: ${error.message} \n\n(Eğer Network Error diyorsa IP'ye gidemiyor, timeout diyorsa Llama yavaş cevap veriyor demektir.)`;
     }
   };
 
@@ -189,19 +186,24 @@ export default function AiPage({ userData, messages, setMessages }) {
              <div ref={endRef} />
           </div>
 
+          {/* 🌟 DÜZELTİLEN KISIM: Hızlı Sorular (Chips) */}
           {messages.length === 1 && (
             <div 
-              className="absolute bottom-[84px] left-4 right-4 flex gap-2 overflow-x-auto animate-fadeIn z-10 pb-2 [&::-webkit-scrollbar]:hidden"
-              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }} 
+              className="absolute bottom-[84px] left-0 w-full px-4 flex gap-3 overflow-x-auto animate-fadeIn z-10 pb-3 pt-2 [&::-webkit-scrollbar]:hidden"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }} 
             >
               {suggestedQuestions.map((q, i) => (
                 <button
                   key={i}
                   onClick={() => handleChipClick(q)}
                   disabled={loading}
-                  className="whitespace-nowrap flex-shrink-0 text-[13px] font-bold px-4 py-2.5 bg-white/90 dark:bg-gray-800/90 backdrop-blur-md text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-gray-600 rounded-2xl hover:bg-purple-50 dark:hover:bg-gray-700 transition-all shadow-md disabled:opacity-50 flex items-center group"
+                  className="whitespace-nowrap flex-shrink-0 text-[13px] font-bold px-5 py-2.5 
+                             bg-white dark:bg-gray-700 text-purple-700 dark:text-gray-100 
+                             border border-gray-200 dark:border-gray-600 rounded-full 
+                             hover:bg-purple-50 dark:hover:bg-gray-600 hover:border-purple-300 dark:hover:border-purple-500
+                             transition-all shadow-md flex items-center group disabled:opacity-50"
                 >
-                  <span className="mr-2 opacity-70 group-hover:scale-125 transition-transform">💡</span> {q}
+                  <span className="mr-2 text-base opacity-90 group-hover:scale-110 transition-transform">💡</span> {q}
                 </button>
               ))}
             </div>
