@@ -8,15 +8,17 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 
 const app = express();
-const PORT = 5000;
+// 🚀 BULUT İÇİN GÜNCELLEME: Bulut sunucusu kendi portunu verecek, yoksa 5000 kullan.
+const PORT = process.env.PORT || 5000;
 
 // --- MIDDLEWARE ---
 app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
 
-// --- MONGODB BAĞLANTISI ---
-mongoose.connect('mongodb://127.0.0.1:27017/biotech_app')
-  .then(() => console.log("✅ VERİTABANI: MongoDB Bağlantısı Başarılı!"))
+// --- MONGODB BAĞLANTISI (BULUT ENTEGRASYONU) ---
+// 🚀 GİZLİ KASADAN ( .env ) ŞİFRELİ LİNKİ ÇEKİYORUZ!
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log("✅ VERİTABANI: Bulut (MongoDB Atlas) Bağlantısı Başarılı! 🌍"))
   .catch(err => console.error("❌ VERİTABANI HATASI:", err));
 
 // --- ROTALARI İÇE AKTAR (ROUTES) ---
@@ -30,7 +32,6 @@ app.use('/api', surveyRoutes);
 app.use('/api', apiRoutes);
 
 // --- SUNUCUYU BAŞLAT ---
-// DİKKAT: '0.0.0.0' ile telefonlara kapıyı açtık!
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 SUNUCU BAŞLATILDI: http://0.0.0.0:${PORT}`);
+    console.log(`🚀 SUNUCU BAŞLATILDI: Port ${PORT} üzerinde dinleniyor...`);
 });

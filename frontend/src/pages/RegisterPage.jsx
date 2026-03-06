@@ -23,8 +23,8 @@ export default function RegisterPage({ onLogin }) {
     setError('');
 
     try {
-        // GERÇEK BACKEND BAĞLANTISI (MongoDB'ye Kayıt)
-        const res = await axios.post('http://localhost:5000/api/register', { 
+        //  DÜZELTME 1: localhost silindi, God Mode (Proxy) aktif edildi!
+        const res = await axios.post('/api/register', { 
             name, 
             email, 
             password 
@@ -33,7 +33,9 @@ export default function RegisterPage({ onLogin }) {
         // Kayıt başarılıysa direkt içeri al
         onLogin(res.data);
     } catch (err) {
-        setError(err.response?.data?.error || 'Kayıt işlemi sırasında bir hata oluştu.');
+        //  DÜZELTME 2: Çelik yelek giydirildi (Beyaz ekran koruması)
+        console.error("Kayıt Hatası:", err);
+        setError(err.response?.data?.error || 'Sunucuya bağlanılamadı. Lütfen internet bağlantınızı kontrol edin.');
     } finally {
         setLoading(false);
     }
@@ -172,7 +174,6 @@ export default function RegisterPage({ onLogin }) {
       </div>
 
       {/* --- KVKK MODAL (AÇILIR PENCERE) --- */}
-      {/* Bu kısım Login'deki gibi sade ve okunabilir bırakıldı çünkü metin okuması gerekiyor */}
       {showKvkkModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fadeIn">
               <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh] border border-gray-100 dark:border-gray-700">

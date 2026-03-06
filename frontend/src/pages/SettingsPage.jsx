@@ -26,7 +26,7 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
     return localStorage.getItem('userProfileImage') || null;
   });
 
-  // 🚀 DÜZELTME 1: Sahte veriler silindi, kullanıcının verisi yoksa BOŞ ('') bırakıldı!
+  // 🚀 Başlangıçta gelen user objesinin içindeki verileri al (Sunucudan gelen veriler)
   const [userData, setUserData] = useState({
     name: user?.name || "Kullanıcı",
     email: user?.email || "email@ornek.com",
@@ -78,7 +78,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       }
   };
 
-  // 🚀 DÜZELTME 2: BMI Hesaplamasına "Boy ve Kilo Boşsa" koruması eklendi.
   const calculateBMI = () => {
     if (!userData.height || !userData.weight) return 0;
     const h = parseFloat(userData.height) / 100;
@@ -97,11 +96,11 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   };
   const bmiStatus = getBmiStatus(bmi);
   
-  // 🚀 DÜZELTME 3: Kaydet butonuna basıldığında profil güncellemeyi (şimdilik yerel, backend destekliyorsa kalıcı) yapar.
+  // 🚀 GERÇEK BULUT KAYDI (CLOUD SYNC)
   const handleToggleEdit = async () => {
     if (isEditing) {
       try {
-        // Backend'inde bu alanlar varsa veritabanına da kaydeder, yoksa hata vermez.
+        // 1. Önce MongoDB'ye (Sunucuya) kaydetmesini emrediyoruz
         await axios.put('/api/update-profile', { 
             userId: userData.id, 
             age: userData.age,
@@ -110,8 +109,17 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
             weight: userData.weight,
             height: userData.height
         });
+
+        // 2. Sunucu "başarılı" derse, telefondaki oturumu da (başka cihazda açılana kadar) güncelliyoruz.
+        const currentUser = JSON.parse(localStorage.getItem('user')) || {};
+        const updatedUser = { ...currentUser, ...userData };
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+
       } catch (error) {
-         console.log("Profil detayı veritabanına kaydedilemedi, yerel olarak tutuluyor.");
+         console.error("Sunucu Kayıt Hatası:", error);
+         alert("Bağlantı Hatası: Bilgileriniz sunucuya kaydedilemedi!");
+         // Hata verirse düzenleme modundan çıkma, adamın yazdıkları silinmesin!
+         return; 
       }
     }
     setIsEditing(!isEditing);

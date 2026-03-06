@@ -6,7 +6,14 @@ const UserSchema = new mongoose.Schema({
   password: { type: String, required: true },
   resetCode: { type: String, default: null },
   twoFactorEnabled: { type: Boolean, default: false }, 
-  twoFactorCode: { type: String, default: null }       
+  twoFactorCode: { type: String, default: null },
+  
+  // 🚀 İŞTE CLOUD SYNC İÇİN GEREKEN YENİ PROFİL ALANLARI
+  age: { type: String, default: '' },
+  gender: { type: String, default: '' },
+  bloodType: { type: String, default: '' },
+  weight: { type: String, default: '' },
+  height: { type: String, default: '' }
 });
 
 module.exports = mongoose.model('User', UserSchema);
