@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Mail, Lock, ArrowRight, X, Send, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Heart, Mail, Lock, ArrowRight, X, Send, ShieldCheck, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import axios from 'axios';
 
 export default function LoginPage({ onLogin }) {
@@ -9,6 +9,9 @@ export default function LoginPage({ onLogin }) {
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
+  
+  // 🚀 DÜZELTME: Şifre göster/gizle state'i eklendi
+  const [showPassword, setShowPassword] = useState(false);
 
   // --- 2FA STATE'LERİ ---
   const [show2FA, setShow2FA] = useState(false);
@@ -23,6 +26,9 @@ export default function LoginPage({ onLogin }) {
   const [modalStep, setModalStep] = useState(1);
   const [resetCode, setResetCode] = useState('');
   const [newPass, setNewPass] = useState('');
+  
+  // 🚀 DÜZELTME: Modal içindeki yeni şifre için göster/gizle state'i
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   // --- 1. ADIM: ŞİFRE KONTROLÜ VE GİRİŞ ---
   const handleSubmit = async (e) => {
@@ -31,21 +37,17 @@ export default function LoginPage({ onLogin }) {
     setLoginLoading(true);
 
     try {
-        // Bu cihaz daha önce kaydedilmiş mi kontrol et
         const isTrusted = localStorage.getItem(`trustedDevice_${email}`) === 'true';
         
-        // 🚀 DÜZELTME 1: Bulut Sunucusuna Giriş İsteği
         const res = await axios.post('https://biotech-app.onrender.com/api/login', { 
             email, 
             password,
             isTrustedDevice: isTrusted
         });
 
-        // MÜDAHALE: Artık 206 aramıyoruz. Eğer backend "Bana 2FA lazım" dediyse:
         if (res.data.require2FA) {
-            setShow2FA(true); // 2FA ekranını aç
+            setShow2FA(true); 
         } else {
-            // Her şey normalse (2FA kapalı veya cihaz hatırlanıyorsa) direkt giriş yap
             onLogin(res.data);
         }
     } catch (error) {
@@ -62,18 +64,16 @@ export default function LoginPage({ onLogin }) {
       setLoginLoading(true);
 
       try {
-          // 🚀 DÜZELTME 2: Bulut Sunucusunda 2FA Doğrulaması
           const res = await axios.post('https://biotech-app.onrender.com/api/verify-2fa', {
               email,
               code: twoFactorCode
           });
 
-          // Eğer "Bu cihazı hatırla" işaretlendiyse tarayıcıya kaydet
           if (rememberDevice) {
               localStorage.setItem(`trustedDevice_${email}`, 'true');
           }
           
-          onLogin(res.data); // Giriş başarılı!
+          onLogin(res.data); 
       } catch (error) {
           setLoginError(error.response?.data?.error || 'Geçersiz doğrulama kodu.');
       } finally {
@@ -106,7 +106,7 @@ export default function LoginPage({ onLogin }) {
 
         <div className="relative z-20 flex flex-col items-center">
             
-            {/* İKON DAİRESİ (2FA açılınca kalkan ikonu olur) */}
+            {/* İKON DAİRESİ */}
             <div className={`p-4 rounded-full mb-4 shadow-lg ring-1 ring-white/30 backdrop-blur-md transition-colors ${show2FA ? 'bg-green-500/20 text-green-300' : 'bg-white/20 text-pink-200'}`}>
                 {show2FA ? <ShieldCheck className="w-8 h-8 fill-current" /> : <Heart className="w-8 h-8 fill-current" />}
             </div>
@@ -122,7 +122,7 @@ export default function LoginPage({ onLogin }) {
                 </div>
             )}
 
-            {/* --- FORM ALANI (2FA AÇIKSA KOD EKRANI, DEĞİLSE NORMAL GİRİŞ) --- */}
+            {/* --- FORM ALANI --- */}
             {!show2FA ? (
                 // NORMAL GİRİŞ FORMU
                 <form onSubmit={handleSubmit} className="w-full space-y-4 animate-fadeIn">
@@ -141,18 +141,26 @@ export default function LoginPage({ onLogin }) {
                       />
                   </div>
 
+                  {/* 🚀 DÜZELTME: ŞİFRE KUTUSU VE GÖZ İKONU */}
                   <div className="relative group">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 text-purple-200 group-focus-within:text-white transition-colors">
                         <Lock className="w-5 h-5" />
                       </div>
                       <input 
-                        type="password" 
+                        type={showPassword ? "text" : "password"} 
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-black/20 border border-white/10 text-white placeholder-purple-200/60 pl-12 pr-4 py-4 rounded-2xl focus:outline-none focus:bg-black/30 focus:border-white/30 focus:ring-2 focus:ring-pink-500/30 transition-all shadow-inner"
+                        className="w-full bg-black/20 border border-white/10 text-white placeholder-purple-200/60 pl-12 pr-12 py-4 rounded-2xl focus:outline-none focus:bg-black/30 focus:border-white/30 focus:ring-2 focus:ring-pink-500/30 transition-all shadow-inner"
                         placeholder="Şifren"
                         required
                       />
+                      <button 
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-purple-200 hover:text-white transition-colors focus:outline-none"
+                      >
+                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
                   </div>
 
                   <div className="flex justify-end mt-1 mb-2">
@@ -202,7 +210,7 @@ export default function LoginPage({ onLogin }) {
                 </form>
             )}
 
-            {/* ALT LİNK (Eğer 2FA modunda değilsek göster) */}
+            {/* ALT LİNK */}
             {!show2FA && (
                 <div className="mt-8 text-center">
                     <p className="text-purple-100/80 text-sm">
@@ -219,7 +227,7 @@ export default function LoginPage({ onLogin }) {
               <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col relative border border-gray-100 dark:border-gray-700">
                   <div className="p-5 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50">
                       <h3 className="font-black text-gray-800 dark:text-white text-lg">Şifreni mi Unuttun?</h3>
-                      <button onClick={() => { setShowForgotModal(false); setForgotMessage(null); setForgotEmail(''); setModalStep(1); setResetCode(''); setNewPass(''); }} className="text-gray-400 hover:text-red-500 bg-gray-200/50 dark:bg-gray-700/50 p-1.5 rounded-full transition-colors">
+                      <button onClick={() => { setShowForgotModal(false); setForgotMessage(null); setForgotEmail(''); setModalStep(1); setResetCode(''); setNewPass(''); setShowNewPassword(false); }} className="text-gray-400 hover:text-red-500 bg-gray-200/50 dark:bg-gray-700/50 p-1.5 rounded-full transition-colors">
                           <X className="w-5 h-5" />
                       </button>
                   </div>
@@ -234,7 +242,6 @@ export default function LoginPage({ onLogin }) {
                                   if(!forgotEmail) return;
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      // 🚀 DÜZELTME 3: Şifremi Unuttum Kodu Gönderme
                                       const res = await axios.post('https://biotech-app.onrender.com/api/forgot-password', { email: forgotEmail });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => setModalStep(2), 1500); 
@@ -262,10 +269,9 @@ export default function LoginPage({ onLogin }) {
                                   e.preventDefault();
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      // 🚀 DÜZELTME 4: Yeni Şifre Belirleme
                                       const res = await axios.post('https://biotech-app.onrender.com/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
                                       setForgotMessage({ type: 'success', text: res.data.message });
-                                      setTimeout(() => { setShowForgotModal(false); setModalStep(1); setForgotEmail(''); setResetCode(''); setNewPass(''); setForgotMessage(null); }, 3000);
+                                      setTimeout(() => { setShowForgotModal(false); setModalStep(1); setForgotEmail(''); setResetCode(''); setNewPass(''); setForgotMessage(null); setShowNewPassword(false); }, 3000);
                                   } catch(error) {
                                       setForgotMessage({ type: 'error', text: error.response?.data?.error || 'Hata oluştu.' });
                                   } finally {
@@ -276,10 +282,28 @@ export default function LoginPage({ onLogin }) {
                                       <Lock className="absolute left-3 top-3.5 w-5 h-5 text-gray-400" />
                                       <input type="text" maxLength="6" value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="6 Haneli Kod" className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-600 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500 font-bold tracking-widest text-center dark:text-white" required />
                                   </div>
+                                  
+                                  {/* 🚀 DÜZELTME: MODAL İÇİ YENİ ŞİFRE KUTUSU VE GÖZ İKONU */}
                                   <div className="relative">
                                       <Lock className="absolute left-3 top-3.5 w-5 h-5 text-gray-400" />
-                                      <input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="Yeni Şifreniz" className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-600 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500 dark:text-white" required minLength="6" />
+                                      <input 
+                                        type={showNewPassword ? "text" : "password"} 
+                                        value={newPass} 
+                                        onChange={(e) => setNewPass(e.target.value)} 
+                                        placeholder="Yeni Şifreniz" 
+                                        className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-600 rounded-xl pl-10 pr-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500 dark:text-white" 
+                                        required 
+                                        minLength="6" 
+                                      />
+                                      <button 
+                                        type="button"
+                                        onClick={() => setShowNewPassword(!showNewPassword)}
+                                        className="absolute right-3 top-3.5 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors focus:outline-none"
+                                      >
+                                        {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                      </button>
                                   </div>
+
                                   {forgotMessage && <div className={`p-3 rounded-lg text-xs font-bold flex items-center ${forgotMessage.type === 'error' ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-green-50 text-green-600 border border-green-200'}`}>{forgotMessage.text}</div>}
                                   <button type="submit" disabled={forgotLoading} className="w-full bg-green-600 hover:bg-green-700 text-white font-black py-3 rounded-xl shadow-lg transition-all flex justify-center items-center disabled:opacity-50">
                                       {forgotLoading ? 'Doğrulanıyor...' : 'Şifreyi Güncelle'}
