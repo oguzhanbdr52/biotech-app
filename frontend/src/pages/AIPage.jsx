@@ -70,7 +70,8 @@ export default function AiPage({ userData, messages, setMessages }) {
 
   const fetchBotResponse = async (userMessage) => {
     try {
-      const res = await axios.post('/api/chat', { 
+      // 🚀 DÜZELTİLEN KISIM: Eski '/api/chat' yerine artık bulut sunucumuzun tam adresini yazdık!
+      const res = await axios.post('https://biotech-app.onrender.com/api/chat', { 
         message: userMessage,
         userName: userName
       });
@@ -186,7 +187,7 @@ export default function AiPage({ userData, messages, setMessages }) {
              <div ref={endRef} />
           </div>
 
-          {/* 🌟 DÜZELTİLEN KISIM: Hızlı Sorular (Chips) */}
+          {/* Hızlı Sorular (Chips) */}
           {messages.length === 1 && (
             <div 
               className="absolute bottom-[84px] left-0 w-full px-4 flex gap-3 overflow-x-auto animate-fadeIn z-10 pb-3 pt-2 [&::-webkit-scrollbar]:hidden"
@@ -198,10 +199,10 @@ export default function AiPage({ userData, messages, setMessages }) {
                   onClick={() => handleChipClick(q)}
                   disabled={loading}
                   className="whitespace-nowrap flex-shrink-0 text-[13px] font-bold px-5 py-2.5 
-                             bg-white dark:bg-gray-700 text-purple-700 dark:text-gray-100 
-                             border border-gray-200 dark:border-gray-600 rounded-full 
-                             hover:bg-purple-50 dark:hover:bg-gray-600 hover:border-purple-300 dark:hover:border-purple-500
-                             transition-all shadow-md flex items-center group disabled:opacity-50"
+                              bg-white dark:bg-gray-700 text-purple-700 dark:text-gray-100 
+                              border border-gray-200 dark:border-gray-600 rounded-full 
+                              hover:bg-purple-50 dark:hover:bg-gray-600 hover:border-purple-300 dark:hover:border-purple-500
+                              transition-all shadow-md flex items-center group disabled:opacity-50"
                 >
                   <span className="mr-2 text-base opacity-90 group-hover:scale-110 transition-transform">💡</span> {q}
                 </button>

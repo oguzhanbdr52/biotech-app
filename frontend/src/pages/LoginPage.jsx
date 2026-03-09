@@ -34,14 +34,14 @@ export default function LoginPage({ onLogin }) {
         // Bu cihaz daha önce kaydedilmiş mi kontrol et
         const isTrusted = localStorage.getItem(`trustedDevice_${email}`) === 'true';
         
-        // Backend'e giriş isteği at
-        const res = await axios.post('/api/login', { 
+        // 🚀 DÜZELTME 1: Bulut Sunucusuna Giriş İsteği
+        const res = await axios.post('https://biotech-app.onrender.com/api/login', { 
             email, 
             password,
             isTrustedDevice: isTrusted
         });
 
-        // MÜDAHALE: Artık 206 aramıyoruz. Eğer backend "Bana 2FA kodu lazım" dediyse:
+        // MÜDAHALE: Artık 206 aramıyoruz. Eğer backend "Bana 2FA lazım" dediyse:
         if (res.data.require2FA) {
             setShow2FA(true); // 2FA ekranını aç
         } else {
@@ -62,7 +62,8 @@ export default function LoginPage({ onLogin }) {
       setLoginLoading(true);
 
       try {
-          const res = await axios.post('/api/verify-2fa', {
+          // 🚀 DÜZELTME 2: Bulut Sunucusunda 2FA Doğrulaması
+          const res = await axios.post('https://biotech-app.onrender.com/api/verify-2fa', {
               email,
               code: twoFactorCode
           });
@@ -233,7 +234,8 @@ export default function LoginPage({ onLogin }) {
                                   if(!forgotEmail) return;
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('/api/forgot-password', { email: forgotEmail });
+                                      // 🚀 DÜZELTME 3: Şifremi Unuttum Kodu Gönderme
+                                      const res = await axios.post('https://biotech-app.onrender.com/api/forgot-password', { email: forgotEmail });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => setModalStep(2), 1500); 
                                   } catch(error) {
@@ -260,7 +262,8 @@ export default function LoginPage({ onLogin }) {
                                   e.preventDefault();
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
+                                      // 🚀 DÜZELTME 4: Yeni Şifre Belirleme
+                                      const res = await axios.post('https://biotech-app.onrender.com/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => { setShowForgotModal(false); setModalStep(1); setForgotEmail(''); setResetCode(''); setNewPass(''); setForgotMessage(null); }, 3000);
                                   } catch(error) {

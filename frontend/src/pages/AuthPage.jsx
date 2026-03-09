@@ -12,7 +12,10 @@ export default function AuthPage({ onLogin, apiUrl }) {
     setAuthError('');
     try {
         const endpoint = authMode === 'login' ? '/login' : '/register';
-        const res = await axios.post(`${apiUrl}${endpoint}`, authForm);
+        
+        // 🚀 DÜZELTİLEN KISIM: Dışarıdan gelen eski linki ezip, doğrudan bulut motorumuzu bağladık!
+        const res = await axios.post(`https://biotech-app.onrender.com/api${endpoint}`, authForm);
+        
         onLogin(res.data); // Başarılı olursa App.jsx'e haber ver
     } catch (error) {
         setAuthError(error.response?.data?.error || "Bir hata oluştu");

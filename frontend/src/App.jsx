@@ -16,9 +16,9 @@ import AiPage from './pages/AiPage'
 import SettingsPage from './pages/SettingsPage'
 
 // ================================================================
-// 🚀 ÖLÜMSÜZ KOD (GOD MODE)
+// 🚀 ÖLÜMSÜZ KOD (GOD MODE) - BULUT ENTEGRASYONU TAMAMLANDI!
 // ================================================================
-axios.defaults.baseURL = `http://${window.location.hostname}:5000`;
+axios.defaults.baseURL = 'https://biotech-app.onrender.com';
 
 function App() {
   const [user, setUser] = useState(null)
@@ -27,7 +27,7 @@ function App() {
     return localStorage.getItem('theme') === 'dark'
   })
 
-  // 1. DÜZELTME: Başlangıçta boş array veriyoruz, veritabanından çekeceğiz.
+  // Başlangıçta boş array veriyoruz, veritabanından çekeceğiz.
   const [history, setHistory] = useState([])
 
   const [aiChatHistory, setAiChatHistory] = useState([]);
@@ -45,7 +45,7 @@ function App() {
     }
   }, [isDarkMode])
 
-  // 2. DÜZELTME: Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) MONGODB'den geçmişi çek!
+  // Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) MONGODB'den geçmişi çek!
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
@@ -86,14 +86,12 @@ function App() {
     navigate('/login')
   }
 
-  // 3. DÜZELTME: Anketi çözer çözmez MONGODB'ye kaydet (Tüm cihazlarda görünsün)
+  // Anketi çözer çözmez MONGODB'ye kaydet (Tüm cihazlarda görünsün)
   const saveSurveyResult = async (result, redirectTo = '/dashboard') => {
     const userId = user?._id || user?.id;
     if (!userId) return;
 
     try {
-        // Backend'e gönderiyoruz (Senin backend'in "answers" bekliyor olabilir, 
-        // o yüzden result'u direkt veya answers formatında yolluyoruz)
         const payload = {
             userId: userId,
             answers: result.answers || result 
@@ -117,7 +115,7 @@ function App() {
     }
   }
 
-  // 4. DÜZELTME: Geçmişi silerken MONGODB'den de sil!
+  // Geçmişi silerken MONGODB'den de sil!
   const handleClearHistory = async () => {
     if(window.confirm("Tüm test geçmişini kalıcı olarak silmek istediğine emin misin?")) {
         const userId = user?._id || user?.id;

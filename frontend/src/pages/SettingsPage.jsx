@@ -48,7 +48,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
   const fetchNotifications = async () => {
       try {
-          const res = await axios.get(`/api/notifications/${userData.id}`);
+          // 🚀 DÜZELTME: Bildirimleri buluttan çek!
+          const res = await axios.get(`https://biotech-app.onrender.com/api/notifications/${userData.id}`);
           setNotifications(res.data);
       } catch (err) {
           console.error("Bildirimler alınamadı", err);
@@ -67,7 +68,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       setIs2FAEnabled(newState);
 
       try {
-          const res = await axios.put('/api/toggle-2fa', {
+          // 🚀 DÜZELTME: 2FA ayarlarını buluta kaydet!
+          const res = await axios.put('https://biotech-app.onrender.com/api/toggle-2fa', {
               userId: userData.id,
               isEnabled: newState
           });
@@ -100,8 +102,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   const handleToggleEdit = async () => {
     if (isEditing) {
       try {
-        // 1. Önce MongoDB'ye (Sunucuya) kaydetmesini emrediyoruz
-        await axios.put('/api/update-profile', { 
+        // 🚀 DÜZELTME: Profil güncellemesini buluta yolla!
+        await axios.put('https://biotech-app.onrender.com/api/update-profile', { 
             userId: userData.id, 
             age: userData.age,
             gender: userData.gender,
@@ -144,7 +146,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        const res = await axios.put('/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
+        // 🚀 DÜZELTME: Email değişimini buluta yolla!
+        const res = await axios.put('https://biotech-app.onrender.com/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
         alert("✅ " + res.data.message + "\nLütfen yeni e-postanızla tekrar giriş yapın.");
         onLogout(); 
     } catch (error) { alert("Hata: " + (error.response?.data?.error || "Güncelleme yapılamadı.")); } 
@@ -157,7 +160,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        const res = await axios.put('/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
+        // 🚀 DÜZELTME: Şifre değişimini buluta yolla!
+        const res = await axios.put('https://biotech-app.onrender.com/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
         alert("✅ " + res.data.message + "\nGüvenlik nedeniyle çıkış yapılıyor. Lütfen yeni şifrenizle giriş yapın.");
         onLogout(); 
     } catch (error) { alert("❌ Hata: " + (error.response?.data?.error || "Bağlantı hatası.")); } 
