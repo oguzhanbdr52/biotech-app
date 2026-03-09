@@ -5,13 +5,22 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 export default function HomePage({ user, history, onStartSurvey }) {
   const latest = history.length > 0 ? history[history.length - 1] : null;
 
+  // 🚀 BİZ DÜZELTTİK: Veri okuma mantığını güçlendirdik!
   const mappedData = history.map(item => {
-    const score = item.riskScore !== undefined ? item.riskScore : (item.percentage || 0);
+    // 1. Önce "score" var mı bak (Senin anketten gelen büyük ihtimalle budur)
+    // 2. Yoksa "riskScore" bak
+    // 3. O da yoksa "percentage" bak, hiçbiri yoksa 0 ver.
+    const score = item.score !== undefined ? item.score 
+                : item.riskScore !== undefined ? item.riskScore 
+                : item.percentage !== undefined ? item.percentage 
+                : 0;
+
     return {
       date: new Date(item.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
       risk: Math.round(Number(score))
     };
   });
+  
   const displayData = mappedData.length > 0 ? mappedData : [{ date: 'Örnek', risk: 0 }];
 
   return (
@@ -23,7 +32,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
          <h1 className="text-3xl font-black mb-2">Merhaba {user.name}, Sağlığına Sahip Çık! 💪</h1>
          <p className="text-lg opacity-90 mb-6">Son anketinden {latest ? Math.floor((new Date() - new Date(latest.date)) / (1000 * 60 * 60 * 24)) : 0} gün geçti.</p>
          
-         {/* --- DÜZELTİLEN KISIM: 'tour-anket' class'ı bu butona eklendi --- */}
          <button 
            onClick={onStartSurvey} 
            className="bg-white text-pink-600 px-6 py-3 rounded-xl font-bold shadow-lg hover:scale-105 transition-transform flex items-center tour-anket"
