@@ -5,19 +5,19 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 export default function HomePage({ user, history, onStartSurvey }) {
   const latest = history.length > 0 ? history[history.length - 1] : null;
 
-  // 🚀 BİZ DÜZELTTİK: Veri okuma mantığını güçlendirdik!
+  // 🚀 BİZ DÜZELTTİK: Önce Yüzdeyi (percentage) arıyoruz ve 100 sınırını koyuyoruz!
   const mappedData = history.map(item => {
-    // 1. Önce "score" var mı bak (Senin anketten gelen büyük ihtimalle budur)
-    // 2. Yoksa "riskScore" bak
-    // 3. O da yoksa "percentage" bak, hiçbiri yoksa 0 ver.
-    const score = item.score !== undefined ? item.score 
-                : item.riskScore !== undefined ? item.riskScore 
-                : item.percentage !== undefined ? item.percentage 
-                : 0;
+    let finalScore = item.percentage !== undefined ? item.percentage 
+                   : item.riskScore !== undefined ? item.riskScore 
+                   : item.score !== undefined ? item.score 
+                   : 0;
+
+    // 🛡️ GÜVENLİK KALKANI: Puan ne olursa olsun 100'ü GEÇEMEZ! (110 saçmalığını bitiriyoruz)
+    finalScore = Math.min(100, Math.round(Number(finalScore)));
 
     return {
       date: new Date(item.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-      risk: Math.round(Number(score))
+      risk: finalScore
     };
   });
   
