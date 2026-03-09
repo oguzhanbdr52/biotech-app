@@ -12,8 +12,6 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SurveyPage from './pages/SurveyPage'
 import DoctorsPage from './pages/DoctorsPage'
-
-// 🚀 DÜZELTME: "AiPage" yerine dosyanın asıl adı olan "AIPage" yazıldı!
 import AIPage from './pages/AIPage' 
 import SettingsPage from './pages/SettingsPage'
 
@@ -171,7 +169,6 @@ function App() {
           <Route path="/doctors" element={<DoctorsPage />} />
           
           <Route path="/ai" element={
-            {/* 🚀 DÜZELTME: AIPage bileşeni çağrıldı */}
             <AIPage 
                 userData={user} 
                 messages={aiChatHistory} 
