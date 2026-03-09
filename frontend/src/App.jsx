@@ -23,13 +23,14 @@ axios.defaults.baseURL = 'https://biotech-app.onrender.com';
 function App() {
   const [user, setUser] = useState(null)
   
+  // 🚀 BİZ EKLEDİK: Turun ekranda görünüp görünmeyeceğini tutan state
+  const [showTour, setShowTour] = useState(false)
+  
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('theme') === 'dark'
   })
 
-  // Başlangıçta boş array veriyoruz, veritabanından çekeceğiz.
   const [history, setHistory] = useState([])
-
   const [aiChatHistory, setAiChatHistory] = useState([]);
 
   const navigate = useNavigate()
@@ -52,12 +53,10 @@ function App() {
       const parsedUser = JSON.parse(storedUser);
       setUser(parsedUser);
       
-      // Veritabanından o kullanıcının anket geçmişini getir
       const userId = parsedUser._id || parsedUser.id;
       if (userId) {
           axios.get(`/api/history/${userId}`)
             .then(res => {
-                // MongoDB'den gelen geçmişi sisteme yükle
                 setHistory(res.data.history || []);
             })
             .catch(err => console.error("Geçmiş veritabanından çekilemedi:", err));
@@ -65,11 +64,34 @@ function App() {
     }
   }, [])
 
+  // 🚀 BİZ EKLEDİK: 90 GÜN (3 AY) ZAMANLAYICI MATEMATİĞİ
+  useEffect(() => {
+    if (user) {
+      // 1. Kullanıcının veritabanında "lastTourDate" kaydı YOKSA (İlk kez giriyorsa)
+      if (!user.lastTourDate) {
+        setShowTour(true);
+      } else {
+        // 2. Kayıt VARSA, şu anki tarih ile o tarih arasındaki gün farkını bul!
+        const lastDate = new Date(user.lastTourDate);
+        const now = new Date();
+        const diffTime = Math.abs(now - lastDate);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); // Milisaniyeyi güne çeviriyoruz
+
+        // Eğer 90 günden (yaklaşık 3 ay) fazla olmuşsa turu tekrar göster
+        if (diffDays >= 90) {
+          setShowTour(true);
+        } else {
+          // 90 gün dolmamışsa turu GİZLE
+          setShowTour(false);
+        }
+      }
+    }
+  }, [user]);
+
   const handleLogin = (userData) => {
     setUser(userData)
     localStorage.setItem('user', JSON.stringify(userData))
     
-    // Giriş anında geçmişi anında çek ki ana sayfada hemen görünsün
     const userId = userData._id || userData.id;
     axios.get(`/api/history/${userId}`)
         .then(res => setHistory(res.data.history || []))
@@ -80,13 +102,13 @@ function App() {
 
   const handleLogout = () => {
     setUser(null)
-    setHistory([]) // Çıkış yapınca geçmişi ekrandan temizle
+    setShowTour(false) // Çıkış yapınca turu da kapat
+    setHistory([]) 
     setAiChatHistory([]); 
     localStorage.removeItem('user')
     navigate('/login')
   }
 
-  // Anketi çözer çözer MONGODB'ye kaydet (Tüm cihazlarda görünsün)
   const saveSurveyResult = async (result, redirectTo = '/dashboard') => {
     const userId = user?._id || user?.id;
     if (!userId) return;
@@ -97,25 +119,20 @@ function App() {
             answers: result.answers || result 
         };
 
-        // Veritabanına kaydet
         await axios.post('/api/survey', payload);
 
-        // Kaydettikten sonra güncel listeyi tekrar çek ki ekran yenilensin
         const res = await axios.get(`/api/history/${userId}`);
         setHistory(res.data.history || []);
 
         navigate(redirectTo);
     } catch (error) {
         console.error("Anket buluta kaydedilemedi:", error);
-        
-        // Eğer bulut çökerse eski usul ekrana yansıt (Çökme koruması)
         const newRecord = { id: Date.now(), date: new Date().toISOString(), ...result }
         setHistory([...history, newRecord]);
         navigate(redirectTo);
     }
   }
 
-  // Geçmişi silerken MONGODB'den de sil!
   const handleClearHistory = async () => {
     if(window.confirm("Tüm test geçmişini kalıcı olarak silmek istediğine emin misin?")) {
         const userId = user?._id || user?.id;
@@ -153,7 +170,8 @@ function App() {
       
       <Header /> 
 
-      <OnboardingTour />
+      {/* 🚀 BİZ EKLEDİK: Eğer showTour "true" ise turu başlat, içine "user" prop'unu yolla! */}
+      {showTour && <OnboardingTour user={user} />}
       
       <div className="container mx-auto px-4 py-6 max-w-5xl">
         <Routes>

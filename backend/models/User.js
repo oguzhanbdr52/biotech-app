@@ -13,7 +13,10 @@ const UserSchema = new mongoose.Schema({
   gender: { type: String, default: '' },
   bloodType: { type: String, default: '' },
   weight: { type: String, default: '' },
-  height: { type: String, default: '' }
+  height: { type: String, default: '' },
+
+  // 🚀 BİZ EKLEDİK: TUR KONTROLÜ İÇİN TARİH ALANI
+  lastTourDate: { type: Date, default: null }
 });
 
 module.exports = mongoose.model('User', UserSchema);

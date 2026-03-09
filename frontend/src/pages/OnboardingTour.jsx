@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
+import axios from 'axios'; // 🚀 BİZ EKLEDİK: Backend'e haber vermek için
 
-export default function OnboardingTour() {
+// 🚀 BİZ EKLEDİK: Kullanıcının kim olduğunu bilmek için "user" prop'u alıyoruz
+export default function OnboardingTour({ user }) { 
   
   useEffect(() => {
     const driverObj = driver({
@@ -12,9 +14,22 @@ export default function OnboardingTour() {
       prevBtnText: '⬅ Geri',
       doneBtnText: 'Bitir ✔',
       progressText: '{{current}} / {{total}}', 
-      
-      // --- DÜZELTİLEN KISIM: Dışarı tıklayınca kapanmayı İPTAL ETTİK ---
       allowClose: false, 
+      
+      // 🚀 BİZ EKLEDİK: Tur Bittiğinde veya Kapatıldığında Çalışacak Sihirli Kısım
+      onDestroyed: async () => {
+        try {
+          // Eğer giriş yapmış bir kullanıcı varsa backend'e "Turu bitirdi" mesajı atıyoruz
+          if (user && user.email) {
+             await axios.post('https://biotech-app.onrender.com/api/update-tour', { 
+               email: user.email 
+             });
+             console.log("Tur başarıyla kaydedildi!");
+          }
+        } catch (error) {
+          console.error("Tur kaydedilirken hata oluştu:", error);
+        }
+      },
       
       steps: [
         { 
@@ -67,7 +82,7 @@ export default function OnboardingTour() {
       driverObj.drive();
     }, 500);
     
-  }, []);
+  }, [user]); // 🚀 user değiştiğinde useEffect tekrar tetiklensin diye ekledik
 
   return (
     <style>{`
@@ -138,15 +153,15 @@ export default function OnboardingTour() {
         color: #9333ea !important;
       }
       
-      /* --- DÜZELTİLEN KISIM: ÇARPI (KAPATMA) İKONU DAHA BELİRGİN YAPILDI --- */
+      /* ÇARPI (KAPATMA) İKONU */
       .driver-popover-close-btn {
         color: #9ca3af !important;
         transition: all 0.2s !important;
-        font-size: 20px !important; /* Çarpı ikonunu büyüttük */
-        top: 15px !important; /* Kenarlara biraz daha rahat hizaladık */
+        font-size: 20px !important; 
+        top: 15px !important; 
         right: 15px !important;
-        background-color: #f3f4f6 !important; /* Hafif bir arka plan ekledik */
-        border-radius: 50% !important; /* Yuvarlak yaptık */
+        background-color: #f3f4f6 !important; 
+        border-radius: 50% !important; 
         width: 32px !important;
         height: 32px !important;
         display: flex !important;
@@ -155,7 +170,7 @@ export default function OnboardingTour() {
       }
       .driver-popover-close-btn:hover {
         color: white !important;
-        background-color: #db2777 !important; /* Üzerine gelince pembe olsun */
+        background-color: #db2777 !important; 
       }
     `}</style>
   );
