@@ -12,7 +12,9 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import SurveyPage from './pages/SurveyPage'
 import DoctorsPage from './pages/DoctorsPage'
-import AiPage from './pages/AiPage'
+
+// 🚀 DÜZELTME: "AiPage" yerine dosyanın asıl adı olan "AIPage" yazıldı!
+import AIPage from './pages/AIPage' 
 import SettingsPage from './pages/SettingsPage'
 
 // ================================================================
@@ -86,7 +88,7 @@ function App() {
     navigate('/login')
   }
 
-  // Anketi çözer çözmez MONGODB'ye kaydet (Tüm cihazlarda görünsün)
+  // Anketi çözer çözer MONGODB'ye kaydet (Tüm cihazlarda görünsün)
   const saveSurveyResult = async (result, redirectTo = '/dashboard') => {
     const userId = user?._id || user?.id;
     if (!userId) return;
@@ -169,7 +171,8 @@ function App() {
           <Route path="/doctors" element={<DoctorsPage />} />
           
           <Route path="/ai" element={
-            <AiPage 
+            {/* 🚀 DÜZELTME: AIPage bileşeni çağrıldı */}
+            <AIPage 
                 userData={user} 
                 messages={aiChatHistory} 
                 setMessages={setAiChatHistory} 
