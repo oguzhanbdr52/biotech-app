@@ -16,9 +16,9 @@ import AIPage from './pages/AIPage'
 import SettingsPage from './pages/SettingsPage'
 
 // ================================================================
-// 🚀 ÖLÜMSÜZ KOD (GOD MODE) - BULUT ENTEGRASYONU TAMAMLANDI!
+// 🚀 LOKAL BEYİN (LOCALHOST) - BULUT İPTAL EDİLDİ!
 // ================================================================
-axios.defaults.baseURL = 'https://biotech-app.onrender.com';
+axios.defaults.baseURL = 'http://localhost:5000';
 
 function App() {
   const [user, setUser] = useState(null)
@@ -126,7 +126,7 @@ function App() {
 
         navigate(redirectTo);
     } catch (error) {
-        console.error("Anket buluta kaydedilemedi:", error);
+        console.error("Anket kaydedilemedi:", error);
         const newRecord = { id: Date.now(), date: new Date().toISOString(), ...result }
         setHistory([...history, newRecord]);
         navigate(redirectTo);
@@ -142,7 +142,7 @@ function App() {
             }
             setHistory([]);
         } catch (error) {
-            console.error("Buluttan silinemedi:", error);
+            console.error("Silinemedi:", error);
             setHistory([]);
         }
     }

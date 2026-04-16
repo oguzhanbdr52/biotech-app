@@ -23,8 +23,8 @@ export default function RegisterPage({ onLogin }) {
     setError('');
 
     try {
-        // 🚀 DÜZELTME: Proxy iptal edildi, doğrudan bulut sunucumuz (Render) bağlandı!
-        const res = await axios.post('https://biotech-app.onrender.com/api/register', { 
+        // 🚀 DÜZELTME: Render iptal edildi, tekrar KENDİ BİLGİSAYARIMIZA (Localhost) bağlandık!
+        const res = await axios.post('http://localhost:5000/api/register', { 
             name, 
             email, 
             password 
@@ -34,7 +34,7 @@ export default function RegisterPage({ onLogin }) {
         onLogin(res.data);
     } catch (err) {
         console.error("Kayıt Hatası:", err);
-        setError(err.response?.data?.error || 'Sunucuya bağlanılamadı. Lütfen internet bağlantınızı kontrol edin.');
+        setError(err.response?.data?.error || 'Sunucuya bağlanılamadı. Lütfen arka ucun (backend) çalıştığından emin olun.');
     } finally {
         setLoading(false);
     }
@@ -225,5 +225,5 @@ export default function RegisterPage({ onLogin }) {
           </div>
       )}
     </div>
-  );
+  ); 
 }

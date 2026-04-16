@@ -48,8 +48,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
   const fetchNotifications = async () => {
       try {
-          // 🚀 DÜZELTME: Bildirimleri buluttan çek!
-          const res = await axios.get(`https://biotech-app.onrender.com/api/notifications/${userData.id}`);
+          // 🚀 DÜZELTME: Localhost'tan çek!
+          const res = await axios.get(`http://localhost:5000/api/notifications/${userData.id}`);
           setNotifications(res.data);
       } catch (err) {
           console.error("Bildirimler alınamadı", err);
@@ -68,8 +68,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       setIs2FAEnabled(newState);
 
       try {
-          // 🚀 DÜZELTME: 2FA ayarlarını buluta kaydet!
-          const res = await axios.put('https://biotech-app.onrender.com/api/toggle-2fa', {
+          // 🚀 DÜZELTME: 2FA ayarlarını Localhost'a kaydet!
+          const res = await axios.put('http://localhost:5000/api/toggle-2fa', {
               userId: userData.id,
               isEnabled: newState
           });
@@ -98,12 +98,12 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   };
   const bmiStatus = getBmiStatus(bmi);
   
-  // 🚀 GERÇEK BULUT KAYDI (CLOUD SYNC)
+  // 🚀 GERÇEK LOKAL KAYIT
   const handleToggleEdit = async () => {
     if (isEditing) {
       try {
-        // 🚀 DÜZELTME: Profil güncellemesini buluta yolla!
-        await axios.put('https://biotech-app.onrender.com/api/update-profile', { 
+        // 🚀 DÜZELTME: Profil güncellemesini Localhost'a yolla!
+        await axios.put('http://localhost:5000/api/update-profile', { 
             userId: userData.id, 
             age: userData.age,
             gender: userData.gender,
@@ -146,8 +146,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        // 🚀 DÜZELTME: Email değişimini buluta yolla!
-        const res = await axios.put('https://biotech-app.onrender.com/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
+        // 🚀 DÜZELTME: Email değişimini Localhost'a yolla!
+        const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
         alert("✅ " + res.data.message + "\nLütfen yeni e-postanızla tekrar giriş yapın.");
         onLogout(); 
     } catch (error) { alert("Hata: " + (error.response?.data?.error || "Güncelleme yapılamadı.")); } 
@@ -160,8 +160,8 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        // 🚀 DÜZELTME: Şifre değişimini buluta yolla!
-        const res = await axios.put('https://biotech-app.onrender.com/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
+        // 🚀 DÜZELTME: Şifre değişimini Localhost'a yolla!
+        const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
         alert("✅ " + res.data.message + "\nGüvenlik nedeniyle çıkış yapılıyor. Lütfen yeni şifrenizle giriş yapın.");
         onLogout(); 
     } catch (error) { alert("❌ Hata: " + (error.response?.data?.error || "Bağlantı hatası.")); } 

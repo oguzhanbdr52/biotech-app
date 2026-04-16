@@ -1,9 +1,8 @@
 import React, { useEffect } from 'react';
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
-import axios from 'axios'; // 🚀 BİZ EKLEDİK: Backend'e haber vermek için
+import axios from 'axios'; 
 
-// 🚀 BİZ EKLEDİK: Kullanıcının kim olduğunu bilmek için "user" prop'u alıyoruz
 export default function OnboardingTour({ user }) { 
   
   useEffect(() => {
@@ -21,7 +20,8 @@ export default function OnboardingTour({ user }) {
         try {
           // Eğer giriş yapmış bir kullanıcı varsa backend'e "Turu bitirdi" mesajı atıyoruz
           if (user && user.email) {
-             await axios.post('https://biotech-app.onrender.com/api/update-tour', { 
+             // 🚀 DÜZELTME: Render iptal, Localhost devrede!
+             await axios.post('http://localhost:5000/api/update-tour', { 
                email: user.email 
              });
              console.log("Tur başarıyla kaydedildi!");
@@ -82,7 +82,7 @@ export default function OnboardingTour({ user }) {
       driverObj.drive();
     }, 500);
     
-  }, [user]); // 🚀 user değiştiğinde useEffect tekrar tetiklensin diye ekledik
+  }, [user]); 
 
   return (
     <style>{`

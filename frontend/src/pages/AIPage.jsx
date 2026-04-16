@@ -70,8 +70,8 @@ export default function AiPage({ userData, messages, setMessages }) {
 
   const fetchBotResponse = async (userMessage) => {
     try {
-      // 🚀 DÜZELTİLEN KISIM: Eski '/api/chat' yerine artık bulut sunucumuzun tam adresini yazdık!
-      const res = await axios.post('https://biotech-app.onrender.com/api/chat', { 
+      // 🚀 DÜZELTİLEN KISIM: Render iptal, Localhost devrede!
+      const res = await axios.post('http://localhost:5000/api/chat', { 
         message: userMessage,
         userName: userName
       });

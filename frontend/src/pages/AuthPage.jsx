@@ -13,8 +13,8 @@ export default function AuthPage({ onLogin, apiUrl }) {
     try {
         const endpoint = authMode === 'login' ? '/login' : '/register';
         
-        // 🚀 DÜZELTİLEN KISIM: Dışarıdan gelen eski linki ezip, doğrudan bulut motorumuzu bağladık!
-        const res = await axios.post(`https://biotech-app.onrender.com/api${endpoint}`, authForm);
+        // 🚀 DÜZELTİLEN KISIM: Render İptal, Localhost Devrede!
+        const res = await axios.post(`http://localhost:5000/api${endpoint}`, authForm);
         
         onLogin(res.data); // Başarılı olursa App.jsx'e haber ver
     } catch (error) {

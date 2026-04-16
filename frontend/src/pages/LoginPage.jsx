@@ -39,7 +39,8 @@ export default function LoginPage({ onLogin }) {
     try {
         const isTrusted = localStorage.getItem(`trustedDevice_${email}`) === 'true';
         
-        const res = await axios.post('https://biotech-app.onrender.com/api/login', { 
+        // 🚀 DÜZELTME: Localhost'a yönlendirildi
+        const res = await axios.post('http://localhost:5000/api/login', { 
             email, 
             password,
             isTrustedDevice: isTrusted
@@ -64,7 +65,8 @@ export default function LoginPage({ onLogin }) {
       setLoginLoading(true);
 
       try {
-          const res = await axios.post('https://biotech-app.onrender.com/api/verify-2fa', {
+          // 🚀 DÜZELTME: Localhost'a yönlendirildi
+          const res = await axios.post('http://localhost:5000/api/verify-2fa', {
               email,
               code: twoFactorCode
           });
@@ -242,7 +244,8 @@ export default function LoginPage({ onLogin }) {
                                   if(!forgotEmail) return;
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('https://biotech-app.onrender.com/api/forgot-password', { email: forgotEmail });
+                                      // 🚀 DÜZELTME: Localhost'a yönlendirildi
+                                      const res = await axios.post('http://localhost:5000/api/forgot-password', { email: forgotEmail });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => setModalStep(2), 1500); 
                                   } catch(error) {
@@ -269,7 +272,8 @@ export default function LoginPage({ onLogin }) {
                                   e.preventDefault();
                                   setForgotLoading(true); setForgotMessage(null);
                                   try {
-                                      const res = await axios.post('https://biotech-app.onrender.com/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
+                                      // 🚀 DÜZELTME: Localhost'a yönlendirildi
+                                      const res = await axios.post('http://localhost:5000/api/reset-password', { email: forgotEmail, code: resetCode, newPassword: newPass });
                                       setForgotMessage({ type: 'success', text: res.data.message });
                                       setTimeout(() => { setShowForgotModal(false); setModalStep(1); setForgotEmail(''); setResetCode(''); setNewPass(''); setForgotMessage(null); setShowNewPassword(false); }, 3000);
                                   } catch(error) {
