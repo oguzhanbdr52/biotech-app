@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
-import { Home, Stethoscope, MessageSquare, User } from 'lucide-react' 
+import { Home, Hospital, MessageSquare, User } from 'lucide-react' // 🚀 DÜZELTME: Hospital eklendi
 import axios from 'axios'
 
 // BİLEŞENLERİ İMPORT ET
@@ -46,7 +46,7 @@ function App() {
     }
   }, [isDarkMode])
 
-  // Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) MONGODB'den geçmişi çek!
+  // Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) verileri çek
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
@@ -59,29 +59,25 @@ function App() {
             .then(res => {
                 setHistory(res.data.history || []);
             })
-            .catch(err => console.error("Geçmiş veritabanından çekilemedi:", err));
+            .catch(err => console.error("Geçmiş çekilemedi:", err));
       }
     }
   }, [])
 
-  // 🚀 BİZ EKLEDİK: 90 GÜN (3 AY) ZAMANLAYICI MATEMATİĞİ
+  // 🚀 90 GÜN (3 AY) ZAMANLAYICI MANTIĞI
   useEffect(() => {
     if (user) {
-      // 1. Kullanıcının veritabanında "lastTourDate" kaydı YOKSA (İlk kez giriyorsa)
       if (!user.lastTourDate) {
         setShowTour(true);
       } else {
-        // 2. Kayıt VARSA, şu anki tarih ile o tarih arasındaki gün farkını bul!
         const lastDate = new Date(user.lastTourDate);
         const now = new Date();
         const diffTime = Math.abs(now - lastDate);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); // Milisaniyeyi güne çeviriyoruz
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-        // Eğer 90 günden (yaklaşık 3 ay) fazla olmuşsa turu tekrar göster
         if (diffDays >= 90) {
           setShowTour(true);
         } else {
-          // 90 gün dolmamışsa turu GİZLE
           setShowTour(false);
         }
       }
@@ -102,7 +98,7 @@ function App() {
 
   const handleLogout = () => {
     setUser(null)
-    setShowTour(false) // Çıkış yapınca turu da kapat
+    setShowTour(false)
     setHistory([]) 
     setAiChatHistory([]); 
     localStorage.removeItem('user')
@@ -127,8 +123,6 @@ function App() {
         navigate(redirectTo);
     } catch (error) {
         console.error("Anket kaydedilemedi:", error);
-        const newRecord = { id: Date.now(), date: new Date().toISOString(), ...result }
-        setHistory([...history, newRecord]);
         navigate(redirectTo);
     }
   }
@@ -148,9 +142,10 @@ function App() {
     }
   }
 
+  // 🚀 DÜZELTME: Stethoscope -> Hospital ve Doktorlar -> Hastaneler
   const navItems = [
     { id: 'dashboard', label: 'Ana Sayfa', icon: Home, tourClass: '' }, 
-    { id: 'doctors', label: 'Doktorlar', icon: Stethoscope, tourClass: 'tour-harita' },
+    { id: 'doctors', label: 'Hastaneler', icon: Hospital, tourClass: 'tour-harita' },
     { id: 'ai', label: 'AI Destek', icon: MessageSquare, tourClass: 'tour-ai' },
     { id: 'settings', label: 'Profil', icon: User, tourClass: 'tour-profil' } 
   ]
@@ -170,7 +165,6 @@ function App() {
       
       <Header /> 
 
-      {/* 🚀 BİZ EKLEDİK: Eğer showTour "true" ise turu başlat, içine "user" prop'unu yolla! */}
       {showTour && <OnboardingTour user={user} />}
       
       <div className="container mx-auto px-4 py-6 max-w-5xl">

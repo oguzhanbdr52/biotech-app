@@ -1,46 +1,42 @@
 // ================================================================
-// SERVER.JS - BIOTECH BACKEND (MODULAR MASTER VERSION)
+// SERVER.JS - BIOTECH BACKEND (SUPABASE MASTER VERSION)
 // ================================================================
 require('dotenv').config(); 
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
-const bodyParser = require('body-parser');
-
-// 🚀 BİZ EKLEDİK: User modelini çağırdık ki veritabanına erişebilelim
-const User = require('./models/User'); 
+const supabase = require('./supabase'); // 🚀 Bizim oluşturduğumuz bağlantı dosyası
 
 const app = express();
-// 🚀 BULUT İÇİN GÜNCELLEME: Bulut sunucusu kendi portunu verecek, yoksa 5000 kullan.
 const PORT = process.env.PORT || 5000;
 
 // --- MIDDLEWARE ---
 app.use(cors({ origin: '*' }));
-app.use(bodyParser.json());
-
-// --- MONGODB BAĞLANTISI (BULUT ENTEGRASYONU) ---
-// 🚀 GİZLİ KASADAN ( .env ) ŞİFRELİ LİNKİ ÇEKİYORUZ!
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ VERİTABANI: Bulut (MongoDB Atlas) Bağlantısı Başarılı! 🌍"))
-  .catch(err => console.error("❌ VERİTABANI HATASI:", err));
-
-// 🚀 BİZ EKLEDİK: TUR TARİHİNİ GÜNCELLEYEN YENİ ROTA
-app.post('/api/update-tour', async (req, res) => {
-  try {
-    const { email } = req.body;
-    // Kullanıcıyı bul ve lastTourDate değerini "ŞU AN" (new Date()) olarak güncelle
-    await User.findOneAndUpdate({ email: email }, { lastTourDate: new Date() });
-    res.status(200).json({ message: "Tur tarihi başarıyla güncellendi!" });
-  } catch (error) {
-    console.error("Tur güncelleme hatası:", error);
-    res.status(500).json({ error: "Sunucu hatası" });
-  }
-});
+app.use(express.json()); // Body-parser yerine express'in kendi json çözücüsü
 
 // --- ROTALARI İÇE AKTAR (ROUTES) ---
 const authRoutes = require('./routes/authRoutes');
 const surveyRoutes = require('./routes/surveyRoutes');
 const apiRoutes = require('./routes/apiRoutes');
+
+// 🚀 BİZ EKLEDİK: TUR TARİHİNİ GÜNCELLEYEN ROTA (SUPABASE VERSİYONU)
+app.post('/api/update-tour', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // Supabase "users" tablosunda güncelleme yap
+    const { error } = await supabase
+      .from('users')
+      .update({ lastTourDate: new Date() })
+      .eq('email', email);
+
+    if (error) throw error;
+
+    res.status(200).json({ message: "Tur tarihi başarıyla güncellendi!" });
+  } catch (error) {
+    console.error("Tur güncelleme hatası:", error);
+    res.status(500).json({ error: "Veritabanı güncelleme hatası" });
+  }
+});
 
 // --- ROTALARI KULLAN ---
 app.use('/api', authRoutes);
@@ -49,5 +45,6 @@ app.use('/api', apiRoutes);
 
 // --- SUNUCUYU BAŞLAT ---
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 SUNUCU BAŞLATILDI: Port ${PORT} üzerinde dinleniyor...`);
+  console.log(`🚀 SUNUCU BAŞLATILDI: Port ${PORT} üzerinde dinleniyor...`);
+  console.log(`⚡ VERİTABANI: Supabase (PostgreSQL) Bağlantısı Aktif!`);
 });

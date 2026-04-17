@@ -1,44 +1,63 @@
 const express = require('express');
 const router = express.Router();
 const nodemailer = require('nodemailer');
-const User = require('../models/User'); 
+const supabase = require('../supabase'); // 🚀 Mongoose gitti, Supabase geldi!
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: { user: 'biotech.proje@gmail.com', pass: 'kdqujtkvfqlchscu' }
 });
 
-// 1. KAYIT OL (Boşlukları temizler)
+// 1. KAYIT OL
 router.post('/register', async (req, res) => {
     try {
         const { name, email, password } = req.body;
         const safeEmail = email.trim().toLowerCase(); 
         
-        const existingUser = await User.findOne({ email: safeEmail });
-        if (existingUser) return res.status(400).json({ error: "Bu email adresi zaten sistemde kayıtlı." });
+        // E-posta kullanımda mı kontrolü
+        const { data: existingUser } = await supabase.from('users').select('*').eq('email', safeEmail);
+        if (existingUser && existingUser.length > 0) {
+            return res.status(400).json({ error: "Bu email adresi zaten sistemde kayıtlı." });
+        }
         
-        const newUser = new User({ name: name.trim(), email: safeEmail, password });
-        await newUser.save();
-        res.json(newUser);
+        // Yeni kullanıcı kaydı
+        const { data: newUser, error } = await supabase
+            .from('users')
+            .insert([{ name: name.trim(), email: safeEmail, password }])
+            .select();
+
+        if (error) throw error;
+        res.json(newUser[0]);
     } catch (error) { 
         console.error("Kayıt Hatası:", error);
         res.status(500).json({ error: "Kayıt işlemi başarısız." }); 
     }
 });
 
-// 2. GİRİŞ YAP (2FA ve Mail Korumalı - CLOUD VERİLERİ OTOMATİK İNER)
+// 2. GİRİŞ YAP (2FA ve Mail Korumalı)
 router.post('/login', async (req, res) => {
     try {
         const { email, password, isTrustedDevice } = req.body;
         const safeEmail = email.trim().toLowerCase();
 
-        const user = await User.findOne({ email: safeEmail, password });
-        if (!user) return res.status(401).json({ error: "Hatalı email veya şifre girdiniz." });
+        // Kullanıcıyı bul
+        const { data: users, error } = await supabase
+            .from('users')
+            .select('*')
+            .eq('email', safeEmail)
+            .eq('password', password);
 
+        if (error) throw error;
+        if (!users || users.length === 0) return res.status(401).json({ error: "Hatalı email veya şifre girdiniz." });
+
+        const user = users[0];
+
+        // 2FA Kontrolü
         if (user.twoFactorEnabled && !isTrustedDevice) {
             const code = Math.floor(100000 + Math.random() * 900000).toString();
-            user.twoFactorCode = code;
-            await user.save();
+            
+            // Kodu veritabanına kaydet
+            await supabase.from('users').update({ twoFactorCode: code }).eq('id', user.id);
 
             const mailOptions = {
                 from: 'biotech.proje@gmail.com',
@@ -60,7 +79,7 @@ router.post('/login', async (req, res) => {
             return res.status(200).json({ require2FA: true, message: "Güvenlik kodu gönderildi." });
         }
         
-        // 🚀 User objesi doğrudan dönüyor. User.js'e eklediğimiz boy, kilo, yaş da otomatik gidecek!
+        // 🚀 Her şey tamamsa kullanıcıyı döndür
         res.json(user);
     } catch (error) { 
         console.error("Giriş Hatası:", error); 
@@ -68,47 +87,69 @@ router.post('/login', async (req, res) => {
     }
 });
 
+// 3. 2FA DOĞRULAMA
 router.post('/verify-2fa', async (req, res) => {
     try {
         const safeEmail = req.body.email.trim().toLowerCase();
-        const user = await User.findOne({ email: safeEmail, twoFactorCode: req.body.code });
-        if (!user) return res.status(400).json({ error: "Geçersiz veya süresi dolmuş kod." });
         
-        user.twoFactorCode = null;
-        await user.save();
-        res.json(user);
+        const { data: users } = await supabase
+            .from('users')
+            .select('*')
+            .eq('email', safeEmail)
+            .eq('twoFactorCode', req.body.code);
+
+        if (!users || users.length === 0) return res.status(400).json({ error: "Geçersiz veya süresi dolmuş kod." });
+        
+        const user = users[0];
+
+        // Kodu sıfırla ve güncel kullanıcıyı çek
+        const { data: updatedUser } = await supabase
+            .from('users')
+            .update({ twoFactorCode: null })
+            .eq('id', user.id)
+            .select();
+
+        res.json(updatedUser[0]);
     } catch (error) { 
         console.error("2FA Doğrulama Hatası:", error);
         res.status(500).json({ error: "Doğrulama başarısız." }); 
     }
 });
 
+// 4. 2FA AÇ/KAPAT
 router.put('/toggle-2fa', async (req, res) => {
     try {
-        const user = await User.findById(req.body.userId);
-        if(!user) return res.status(404).json({error: "Kullanıcı bulunamadı"});
+        const { data: updatedUser, error } = await supabase
+            .from('users')
+            .update({ twoFactorEnabled: req.body.isEnabled })
+            .eq('id', req.body.userId)
+            .select();
+
+        if (error || !updatedUser || updatedUser.length === 0) return res.status(404).json({error: "Kullanıcı bulunamadı"});
         
-        user.twoFactorEnabled = req.body.isEnabled;
-        await user.save();
-        res.json({ message: req.body.isEnabled ? "2 Adımlı Doğrulama açıldı 🛡️" : "2 Adımlı Doğrulama kapatıldı ⚠️", user });
+        res.json({ message: req.body.isEnabled ? "2 Adımlı Doğrulama açıldı 🛡️" : "2 Adımlı Doğrulama kapatıldı ⚠️", user: updatedUser[0] });
     } catch(err) { res.status(500).json({error: "Ayar değiştirilemedi."}); }
 });
 
+// 5. ŞİFREMİ UNUTTUM
 router.post('/forgot-password', async (req, res) => {
     const safeEmail = req.body.email?.trim().toLowerCase();
     if (!safeEmail) return res.status(400).json({ error: 'Lütfen bir e-posta adresi girin.' });
+    
     try {
-        const userExists = await User.findOne({ email: safeEmail });
-        if (!userExists) return res.status(404).json({ error: 'Sistemde bu e-posta adresine ait hesap bulunamadı.' });
+        const { data: users } = await supabase.from('users').select('*').eq('email', safeEmail);
+        if (!users || users.length === 0) return res.status(404).json({ error: 'Sistemde bu e-posta adresine ait hesap bulunamadı.' });
 
+        const userExists = users[0];
         const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-        userExists.resetCode = resetCode;
-        await userExists.save();
+        
+        await supabase.from('users').update({ resetCode }).eq('id', userExists.id);
 
         await transporter.sendMail({
           from: 'biotech.proje@gmail.com', to: safeEmail, subject: 'BioTech - Şifre Sıfırlama Kodu 🔐',
           html: `<h3>Güvenlik Kodunuz: ${resetCode}</h3>`
         });
+        
         res.status(200).json({ message: 'Şifre sıfırlama kodu gönderildi!' });
     } catch (error) { 
         console.error("Şifre Sıfırlama Mail Hatası:", error);
@@ -116,57 +157,75 @@ router.post('/forgot-password', async (req, res) => {
     }
 });
 
+// 6. ŞİFREYİ SIFIRLA
 router.post('/reset-password', async (req, res) => {
     try {
         const safeEmail = req.body.email.trim().toLowerCase();
-        const user = await User.findOne({ email: safeEmail, resetCode: req.body.code });
-        if (!user) return res.status(400).json({ error: 'Girdiğiniz kod hatalı.' });
-        user.password = req.body.newPassword;
-        user.resetCode = null; 
-        await user.save();
+        
+        const { data: users } = await supabase
+            .from('users')
+            .select('*')
+            .eq('email', safeEmail)
+            .eq('resetCode', req.body.code);
+
+        if (!users || users.length === 0) return res.status(400).json({ error: 'Girdiğiniz kod hatalı.' });
+        
+        await supabase.from('users').update({ password: req.body.newPassword, resetCode: null }).eq('id', users[0].id);
+        
         res.status(200).json({ message: 'Şifreniz başarıyla değiştirildi!' });
     } catch (error) { res.status(500).json({ error: 'Hata oluştu.' }); }
 });
 
-// 🚀 PROFİL, E-POSTA VE ŞİFRE GÜNCELLEME (AKILLI KONTROL SİSTEMİ EKLENDİ)
+// 7. PROFİL, E-POSTA VE ŞİFRE GÜNCELLEME
 router.put('/update-profile', async (req, res) => {
     try {
         const { userId, currentPassword, newPassword, newEmail, age, gender, bloodType, weight, height } = req.body;
         
-        const user = await User.findById(userId);
-        if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı." });
+        const { data: users } = await supabase.from('users').select('*').eq('id', userId);
+        if (!users || users.length === 0) return res.status(404).json({ error: "Kullanıcı bulunamadı." });
 
+        const user = users[0];
         let message = "Profil başarıyla güncellendi.";
+        const updates = {}; // Supabase'e göndereceğimiz güncellemeler paketi
 
-        // 1. GÜVENLİK GÜNCELLEMESİ VARSA (E-posta veya Şifre değişecekse şifre kontrolü yap)
+        // 1. GÜVENLİK GÜNCELLEMESİ (Şifre/E-posta kontrolü)
         if (newPassword || newEmail) {
             if (user.password !== currentPassword) {
                 return res.status(401).json({ error: "Mevcut şifreniz hatalı!" });
             }
             if (newPassword) { 
-                user.password = newPassword; 
+                updates.password = newPassword; 
                 message = "Şifreniz güncellendi."; 
             }
             if (newEmail) {
                 const safeEmail = newEmail.trim().toLowerCase();
-                const emailExists = await User.findOne({ email: safeEmail });
-                if (emailExists && emailExists._id.toString() !== userId) {
+                const { data: emailExists } = await supabase.from('users').select('id').eq('email', safeEmail);
+                
+                if (emailExists && emailExists.length > 0 && emailExists[0].id !== userId) {
                     return res.status(400).json({ error: "Bu e-posta kullanımda." });
                 }
-                user.email = safeEmail;
+                updates.email = safeEmail;
                 message = message === "Şifreniz güncellendi." ? "Şifre ve E-posta güncellendi." : "E-posta güncellendi.";
             }
         }
 
-        // 2. FİZİKSEL ÖZELLİK GÜNCELLEMESİ (Şifre gerektirmez, direkt buluta yazar)
-        if (age !== undefined) user.age = age;
-        if (gender !== undefined) user.gender = gender;
-        if (bloodType !== undefined) user.bloodType = bloodType;
-        if (weight !== undefined) user.weight = weight;
-        if (height !== undefined) user.height = height;
+        // 2. FİZİKSEL ÖZELLİK GÜNCELLEMESİ
+        if (age !== undefined) updates.age = age;
+        if (gender !== undefined) updates.gender = gender;
+        if (bloodType !== undefined) updates.bloodType = bloodType;
+        if (weight !== undefined) updates.weight = weight;
+        if (height !== undefined) updates.height = height;
 
-        await user.save();
-        res.json({ message, user });
+        // Her şeyi tek seferde veritabanına yaz
+        const { data: updatedUser, error } = await supabase
+            .from('users')
+            .update(updates)
+            .eq('id', userId)
+            .select();
+
+        if (error) throw error;
+        
+        res.json({ message, user: updatedUser[0] });
     } catch (error) { 
         console.error("Güncelleme Hatası:", error);
         res.status(500).json({ error: "Güncelleme başarısız." }); 

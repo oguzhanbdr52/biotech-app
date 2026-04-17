@@ -48,7 +48,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
   const fetchNotifications = async () => {
       try {
-          // 🚀 DÜZELTME: Localhost'tan çek!
           const res = await axios.get(`http://localhost:5000/api/notifications/${userData.id}`);
           setNotifications(res.data);
       } catch (err) {
@@ -68,7 +67,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
       setIs2FAEnabled(newState);
 
       try {
-          // 🚀 DÜZELTME: 2FA ayarlarını Localhost'a kaydet!
           const res = await axios.put('http://localhost:5000/api/toggle-2fa', {
               userId: userData.id,
               isEnabled: newState
@@ -98,12 +96,11 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
   };
   const bmiStatus = getBmiStatus(bmi);
   
-  // 🚀 GERÇEK LOKAL KAYIT
+  // 🚀 GERÇEK LOKAL KAYIT (HAFIZA SORUNU ÇÖZÜLDÜ)
   const handleToggleEdit = async () => {
     if (isEditing) {
       try {
-        // 🚀 DÜZELTME: Profil güncellemesini Localhost'a yolla!
-        await axios.put('http://localhost:5000/api/update-profile', { 
+        const res = await axios.put('http://localhost:5000/api/update-profile', { 
             userId: userData.id, 
             age: userData.age,
             gender: userData.gender,
@@ -112,15 +109,21 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
             height: userData.height
         });
 
-        // 2. Sunucu "başarılı" derse, telefondaki oturumu da (başka cihazda açılana kadar) güncelliyoruz.
-        const currentUser = JSON.parse(localStorage.getItem('user')) || {};
-        const updatedUser = { ...currentUser, ...userData };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        // 🚀 Sunucudan (Supabase'den) dönen ONAYLANMIŞ ve GÜNCEL user objesini alıyoruz.
+        const updatedUserFromServer = res.data.user;
+
+        // Tarayıcının hafızasına bu GÜNCEL objeyi yazıyoruz (Sayfa değişince silinmez).
+        localStorage.setItem('user', JSON.stringify(updatedUserFromServer));
+
+        // Ekrandaki state'i de güncelliyoruz.
+        setUserData({
+            ...userData,
+            ...updatedUserFromServer
+        });
 
       } catch (error) {
          console.error("Sunucu Kayıt Hatası:", error);
          alert("Bağlantı Hatası: Bilgileriniz sunucuya kaydedilemedi!");
-         // Hata verirse düzenleme modundan çıkma, adamın yazdıkları silinmesin!
          return; 
       }
     }
@@ -146,7 +149,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        // 🚀 DÜZELTME: Email değişimini Localhost'a yolla!
         const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: password, newEmail: newEmail });
         alert("✅ " + res.data.message + "\nLütfen yeni e-postanızla tekrar giriş yapın.");
         onLogout(); 
@@ -160,7 +162,6 @@ export default function SettingsPage({ user, onLogout, onClearHistory, isDarkMod
 
     setLoading(true);
     try {
-        // 🚀 DÜZELTME: Şifre değişimini Localhost'a yolla!
         const res = await axios.put('http://localhost:5000/api/update-profile', { userId: userData.id, currentPassword: passInputs.old, newPassword: passInputs.new });
         alert("✅ " + res.data.message + "\nGüvenlik nedeniyle çıkış yapılıyor. Lütfen yeni şifrenizle giriş yapın.");
         onLogout(); 

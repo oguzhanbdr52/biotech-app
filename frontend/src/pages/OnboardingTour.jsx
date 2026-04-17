@@ -6,6 +6,30 @@ import axios from 'axios';
 export default function OnboardingTour({ user }) { 
   
   useEffect(() => {
+    // 🚀 AKILLI TUR MANTIĞI BAŞLIYOR
+    if (!user) return; // Kullanıcı yoksa hiçbir şey yapma
+
+    let shouldShowTour = false;
+
+    // 1. KONTROL: Daha önce hiç tur görmüş mü? (Kayıt tarihi yoksa ilk giriştir)
+    if (!user.lastTourDate) {
+      shouldShowTour = true;
+    } 
+    // 2. KONTROL: Varsa üzerinden 90 gün geçmiş mi?
+    else {
+      const lastDate = new Date(user.lastTourDate);
+      const now = new Date();
+      const diffTime = Math.abs(now - lastDate);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays >= 90) {
+        shouldShowTour = true;
+      }
+    }
+
+    // Eğer şartlar uymuyorsa turu başlatma, burada dur.
+    if (!shouldShowTour) return;
+
     const driverObj = driver({
       showProgress: true,
       animate: true,
@@ -13,18 +37,22 @@ export default function OnboardingTour({ user }) {
       prevBtnText: '⬅ Geri',
       doneBtnText: 'Bitir ✔',
       progressText: '{{current}} / {{total}}', 
-      allowClose: false, 
+      allowClose: true, 
       
-      // 🚀 BİZ EKLEDİK: Tur Bittiğinde veya Kapatıldığında Çalışacak Sihirli Kısım
+      // 🚀 Tur Kapatıldığında veya Bittiğinde Tarihi Güncelle
       onDestroyed: async () => {
         try {
-          // Eğer giriş yapmış bir kullanıcı varsa backend'e "Turu bitirdi" mesajı atıyoruz
           if (user && user.email) {
-             // 🚀 DÜZELTME: Render iptal, Localhost devrede!
              await axios.post('http://localhost:5000/api/update-tour', { 
                email: user.email 
              });
-             console.log("Tur başarıyla kaydedildi!");
+             
+             // Tarayıcı hafızasını güncelle (F5 atınca tekrar çıkmasın diye)
+             const currentUser = JSON.parse(localStorage.getItem('user')) || {};
+             currentUser.lastTourDate = new Date();
+             localStorage.setItem('user', JSON.stringify(currentUser));
+             
+             console.log("Tur tarihi başarıyla güncellendi!");
           }
         } catch (error) {
           console.error("Tur kaydedilirken hata oluştu:", error);
@@ -78,9 +106,10 @@ export default function OnboardingTour({ user }) {
       ]
     });
 
+    // Küçük bir gecikmeyle turu başlat
     setTimeout(() => {
       driverObj.drive();
-    }, 500);
+    }, 1000);
     
   }, [user]); 
 

@@ -5,14 +5,13 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 export default function HomePage({ user, history, onStartSurvey }) {
   const latest = history.length > 0 ? history[history.length - 1] : null;
 
-  // 🚀 BİZ DÜZELTTİK: Önce Yüzdeyi (percentage) arıyoruz ve 100 sınırını koyuyoruz!
+  // 🚀 Puan hesaplama mantığı (Düzeltildi)
   const mappedData = history.map(item => {
     let finalScore = item.percentage !== undefined ? item.percentage 
                    : item.riskScore !== undefined ? item.riskScore 
                    : item.score !== undefined ? item.score 
                    : 0;
 
-    // 🛡️ GÜVENLİK KALKANI: Puan ne olursa olsun 100'ü GEÇEMEZ! (110 saçmalığını bitiriyoruz)
     finalScore = Math.min(100, Math.round(Number(finalScore)));
 
     return {
@@ -42,8 +41,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
 
       {/* İSTATİSTİK KARTLARI */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          
-          {/* 1. Son Anket Kartı */}
           <div className="bg-gradient-to-br from-emerald-400 to-green-600 p-6 rounded-2xl shadow-lg text-white flex flex-col items-center justify-center text-center">
               <Calendar className="w-8 h-8 mb-3 opacity-90" />
               <div className="text-lg font-black text-white">Son Anket</div>
@@ -52,7 +49,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
               </div>
           </div>
 
-          {/* 2. Son Risk Kartı */}
           <div className="bg-gradient-to-br from-blue-400 to-cyan-600 p-6 rounded-2xl shadow-lg text-white flex flex-col items-center justify-center text-center">
               <TrendingUp className="w-8 h-8 mb-3 opacity-90" />
               <div className="text-lg font-black text-white">Son Risk</div>
@@ -61,7 +57,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
               </div>
           </div>
 
-          {/* 3. Toplam Anket Kartı */}
           <div className="bg-gradient-to-br from-orange-400 to-red-500 p-6 rounded-2xl shadow-lg text-white flex flex-col items-center justify-center text-center">
               <Award className="w-8 h-8 mb-3 opacity-90" />
               <div className="text-lg font-black text-white">Toplam Anket</div>
@@ -70,7 +65,8 @@ export default function HomePage({ user, history, onStartSurvey }) {
       </div>
 
       {/* --- GRAFİK ALANI --- */}
-      <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-6 border border-gray-100 dark:border-gray-700 transition-colors duration-300">
+      {/* 🚀 DÜZELTME: overflow-hidden kaldırıldı, z-index eklendi */}
+      <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-6 border border-gray-100 dark:border-gray-700 transition-colors duration-300 relative z-10">
           <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-black text-gray-800 dark:text-white flex items-center">
                 <div className="bg-purple-100 dark:bg-purple-900/30 p-2 rounded-lg mr-3">
@@ -79,17 +75,19 @@ export default function HomePage({ user, history, onStartSurvey }) {
                 Geçmiş Risk Takibi
               </h3>
           </div>
-          <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={displayData} margin={{ left: -10, right: 10, top: 10, bottom: 0 }}>
+          {/* 🚀 DÜZELTME: Yükseklik hatasını çözmek için min-height ve padding eklendi */}
+          <div className="w-full min-h-[300px] pb-4">
+              <ResponsiveContainer width="100%" height={300}>
+                  {/* 🚀 DÜZELTME: Sayılar görünmesi için left margin 0 yapıldı! */}
+                  <LineChart data={displayData} margin={{ left: 0, right: 20, top: 20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" strokeOpacity={0.2} />
                       
                       <XAxis 
                         dataKey="date" 
                         axisLine={false} 
                         tickLine={false} 
-                        tick={{fontSize: 9, fill: '#9ca3af'}} 
-                        dy={10} 
+                        tick={{fontSize: 10, fill: '#9ca3af'}} 
+                        dy={15} 
                         interval="preserveStartEnd" 
                       />
                       
@@ -102,15 +100,21 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         tick={{fontSize: 10, fill: '#9ca3af'}} 
                         ticks={[0, 20, 40, 60, 80, 100]} 
                         width={30} 
+                        /* 🚀 DÜZELTME: dx=-10 silinerek sayılar sağa (görünür alana) çekildi! */
                       />
                       
+                      {/* 🚀 DÜZELTME: Tooltip'in her zaman üste çıkması ve düzgün görünmesi sağlandı */}
                       <Tooltip 
+                        isAnimationActive={false}
+                        wrapperStyle={{ zIndex: 1000 }}
                         contentStyle={{
                             borderRadius: '12px', 
-                            border: 'none', 
-                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                            backgroundColor: 'rgba(255, 255, 255, 0.95)', 
-                            color: '#1f2937'
+                            border: '1px solid #e5e7eb', 
+                            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                            backgroundColor: 'rgba(255, 255, 255, 0.98)', 
+                            color: '#1f2937',
+                            padding: '10px 14px',
+                            fontWeight: 'bold'
                         }} 
                         cursor={{stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '4 4'}} 
                         formatter={(value) => [`%${value}`, 'Risk Puanı']} 
@@ -121,8 +125,8 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         dataKey="risk" 
                         stroke="#8b5cf6" 
                         strokeWidth={4} 
-                        dot={{r: 4, fill: '#8b5cf6', stroke: '#fff', strokeWidth: 2}} 
-                        activeDot={{r: 6, fill: '#7c3aed', stroke: '#fff', strokeWidth: 2}} 
+                        dot={{r: 5, fill: '#8b5cf6', stroke: '#fff', strokeWidth: 2}} 
+                        activeDot={{r: 8, fill: '#7c3aed', stroke: '#fff', strokeWidth: 3}} 
                       />
                   </LineChart>
               </ResponsiveContainer>

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const axios = require('axios');
-const Survey = require('../models/Survey');
+const supabase = require('../supabase'); // 🚀 Mongoose gitti, Supabase geldi!
 
 const doctorsData = [
     { id: 1, name: "Dr. Ayşe Yılmaz", specialty: "Onkoloji", rating: 4.9, distance: "2.3 km", hospital: "Antalya Özel Hastanesi" },
@@ -11,7 +11,7 @@ const doctorsData = [
 
 router.get('/doctors', (req, res) => res.json(doctorsData));
 
-// --- YAPAY ZEKA SOHBETİ ---
+// --- YAPAY ZEKA SOHBETİ (Burası Kusursuz, Aynı Kalıyor) ---
 router.post('/chat', async (req, res) => {
     try {
         const activeUser = req.body.userName || "Değerli Kullanıcımız";
@@ -19,7 +19,6 @@ router.post('/chat', async (req, res) => {
 
         if (!userMessage) return res.json({ reply: "..." });
         
-        // 🚀 SENİN EFSANE 7 KURALIN BURADA, BAŞ KÖŞEDE (SYSTEM PROMPT):
         const SYSTEM_PROMPT = `KİMLİK:
 Senin adın BioBot. Sen uzman, saygın ve profesyonel bir sağlık asistanısın.
 Karşındaki hastanın adı: ${activeUser}.
@@ -33,14 +32,13 @@ KESİN KURALLAR (BUNLARA KESİNLİKLE UYACAKSIN):
 6. Kısa, net ve anlaşılır paragraflar kur.
 7. Kullanıcıyı nazik bir dille uyar, okuduğunda endişeye kapılmasın.`;
 
-        // Llama unutmasın diye mesajın başına eklenen görünmez hatırlatma
         const forcedPrompt = `[Hatırlatma: Benim adım ${activeUser}. Lütfen bana teşhis koymadan, sadece SİZ diyerek ve ismimle hitap ederek profesyonelce cevap ver.]\n\nSorum şu: ${userMessage}`;
 
         const response = await axios.post('http://127.0.0.1:11434/api/chat', {
             model: "llama3.1", 
             messages: [
-                { role: "system", content: SYSTEM_PROMPT }, // Senin kuralların
-                { role: "user", content: forcedPrompt }     // Kullanıcının mesajı + ufak uyarı
+                { role: "system", content: SYSTEM_PROMPT },
+                { role: "user", content: forcedPrompt }    
             ],
             stream: false 
         });
@@ -52,18 +50,37 @@ KESİN KURALLAR (BUNLARA KESİNLİKLE UYACAKSIN):
     }
 });
 
+// --- BİLDİRİMLER (SUPABASE VERSİYONU) ---
 router.get('/notifications/:userId', async (req, res) => {
     try {
-        const lastSurvey = await Survey.findOne({ userId: req.params.userId }).sort({ date: -1 });
+        // Supabase'den kullanıcının en son anketini çekiyoruz
+        const { data: surveys, error } = await supabase
+            .from('surveys')
+            .select('*')
+            .eq('user_id', req.params.userId)
+            .order('date', { ascending: false })
+            .limit(1);
+
+        if (error) throw error;
+
         const notifications = [];
-        if (!lastSurvey) {
+        
+        // Eğer hiç anket yoksa
+        if (!surveys || surveys.length === 0) {
             notifications.push({ id: '1', message: "⚠️ Henüz risk analizi yapmadınız. Lütfen ilk testinizi çözün.", type: "urgent" });
         } else {
+            const lastSurvey = surveys[0];
             const diffDays = Math.ceil(Math.abs(new Date() - new Date(lastSurvey.date)) / (1000 * 60 * 60 * 24));
-            if (diffDays >= 30) notifications.push({ id: '2', message: `⏳ Son testten ${diffDays} gün geçti. Durumunuzu güncelleyin.`, type: "warning" });
+            
+            if (diffDays >= 30) {
+                notifications.push({ id: '2', message: `⏳ Son testten ${diffDays} gün geçti. Durumunuzu güncelleyin.`, type: "warning" });
+            }
         }
         res.json(notifications);
-    } catch (error) { res.status(500).json([]); }
+    } catch (error) { 
+        console.error("Bildirim çekme hatası:", error);
+        res.status(500).json([]); 
+    }
 });
 
 module.exports = router;
