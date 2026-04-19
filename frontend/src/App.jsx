@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
-import { Home, Hospital, MessageSquare, User } from 'lucide-react' // 🚀 DÜZELTME: Hospital eklendi
+import { Home, Hospital, MessageSquare, User, ClipboardCheck } from 'lucide-react'
 import axios from 'axios'
 
 // BİLEŞENLERİ İMPORT ET
@@ -14,6 +14,7 @@ import SurveyPage from './pages/SurveyPage'
 import DoctorsPage from './pages/DoctorsPage'
 import AIPage from './pages/AIPage' 
 import SettingsPage from './pages/SettingsPage'
+import CheckupPage from './pages/CheckupPage'
 
 // ================================================================
 // 🚀 LOKAL BEYİN (LOCALHOST) - BULUT İPTAL EDİLDİ!
@@ -22,19 +23,27 @@ axios.defaults.baseURL = 'http://localhost:5000';
 
 function App() {
   const [user, setUser] = useState(null)
-  
-  // 🚀 BİZ EKLEDİK: Turun ekranda görünüp görünmeyeceğini tutan state
   const [showTour, setShowTour] = useState(false)
-  
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('theme') === 'dark'
   })
 
   const [history, setHistory] = useState([])
+  const [checkups, setCheckups] = useState([]) // 🚀 MUAYENE VERİLERİ STATE
   const [aiChatHistory, setAiChatHistory] = useState([]);
 
   const navigate = useNavigate()
   const location = useLocation()
+
+  // 🚀 MUAYENELERİ ÇEKME FONKSİYONU
+  const fetchCheckups = async (userId) => {
+    try {
+      const res = await axios.get(`/api/checkups/${userId}`);
+      setCheckups(res.data.checkups || []);
+    } catch (err) {
+      console.error("Muayene geçmişi çekilemedi:", err);
+    }
+  };
 
   useEffect(() => {
     if (isDarkMode) {
@@ -46,7 +55,6 @@ function App() {
     }
   }, [isDarkMode])
 
-  // Kullanıcı giriş yaptığında (veya sayfa yenilendiğinde) verileri çek
   useEffect(() => {
     const storedUser = localStorage.getItem('user')
     if (storedUser) {
@@ -60,11 +68,12 @@ function App() {
                 setHistory(res.data.history || []);
             })
             .catch(err => console.error("Geçmiş çekilemedi:", err));
+          
+          fetchCheckups(userId); // 🚀 Girişte muayeneleri de çek
       }
     }
   }, [])
 
-  // 🚀 90 GÜN (3 AY) ZAMANLAYICI MANTIĞI
   useEffect(() => {
     if (user) {
       if (!user.lastTourDate) {
@@ -92,6 +101,8 @@ function App() {
     axios.get(`/api/history/${userId}`)
         .then(res => setHistory(res.data.history || []))
         .catch(err => console.error(err));
+    
+    fetchCheckups(userId); // 🚀 Login olunca muayeneleri çek
 
     navigate('/dashboard')
   }
@@ -100,9 +111,19 @@ function App() {
     setUser(null)
     setShowTour(false)
     setHistory([]) 
+    setCheckups([]) 
     setAiChatHistory([]); 
     localStorage.removeItem('user')
     navigate('/login')
+  }
+
+  // 🚀 DÜZELTME: SİLME VE EKLEME İÇİN AYRI YÖNLENDİRME KONTROLÜ
+  const onCheckupComplete = (shouldRedirect = true) => {
+    const userId = user?.id || user?._id;
+    if (userId) fetchCheckups(userId); // Verileri her halükarda tazele
+    if (shouldRedirect) {
+      navigate('/dashboard'); // Sadece yeni kayıt eklenince ana sayfaya at
+    }
   }
 
   const saveSurveyResult = async (result, redirectTo = '/dashboard') => {
@@ -142,9 +163,9 @@ function App() {
     }
   }
 
-  // 🚀 DÜZELTME: Stethoscope -> Hospital ve Doktorlar -> Hastaneler
   const navItems = [
     { id: 'dashboard', label: 'Ana Sayfa', icon: Home, tourClass: '' }, 
+    { id: 'checkup', label: 'Muayene', icon: ClipboardCheck, tourClass: 'tour-muayene' },
     { id: 'doctors', label: 'Hastaneler', icon: Hospital, tourClass: 'tour-harita' },
     { id: 'ai', label: 'AI Destek', icon: MessageSquare, tourClass: 'tour-ai' },
     { id: 'settings', label: 'Profil', icon: User, tourClass: 'tour-profil' } 
@@ -173,12 +194,21 @@ function App() {
             <HomePage 
               user={user} 
               history={history} 
+              checkups={checkups} 
               onStartSurvey={() => navigate('/survey')} 
             />
           } />
           
           <Route path="/survey" element={<SurveyPage onSave={saveSurveyResult} onCancel={() => navigate('/dashboard')} />} />
           <Route path="/doctors" element={<DoctorsPage />} />
+          
+          <Route path="/checkup" element={
+            <CheckupPage 
+              user={user} 
+              checkups={checkups} 
+              onComplete={onCheckupComplete} // 🚀 GÜNCELLENMİŞ FONKSİYON
+            />
+          } />
           
           <Route path="/ai" element={
             <AIPage 

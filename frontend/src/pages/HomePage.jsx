@@ -1,11 +1,27 @@
-import React from 'react';
-import { Heart, Calendar, TrendingUp, Award, Bell, ChevronRight, BarChart3, CheckCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Heart, Calendar, TrendingUp, Award, Bell, ChevronRight, BarChart3, CheckCircle, Activity } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import axios from 'axios';
 
 export default function HomePage({ user, history, onStartSurvey }) {
+  const navigate = useNavigate();
+  const [checkups, setCheckups] = useState([]);
+  const latestCheckup = checkups.length > 0 ? checkups[0] : null;
+
+  // 🚀 Muayene geçmişini veritabanından çek (useEffect ile)
+  useEffect(() => {
+    const userId = user?.id || user?._id;
+    if (userId) {
+      axios.get(`/api/checkups/${userId}`)
+        .then(res => setCheckups(res.data.checkups || []))
+        .catch(err => console.error("Muayene geçmişi çekilemedi:", err));
+    }
+  }, [user]);
+
   const latest = history.length > 0 ? history[history.length - 1] : null;
 
-  // 🚀 Puan hesaplama mantığı (Düzeltildi)
+  // 🚀 Grafik için puan hesaplama mantığı
   const mappedData = history.map(item => {
     let finalScore = item.percentage !== undefined ? item.percentage 
                    : item.riskScore !== undefined ? item.riskScore 
@@ -15,7 +31,7 @@ export default function HomePage({ user, history, onStartSurvey }) {
     finalScore = Math.min(100, Math.round(Number(finalScore)));
 
     return {
-      date: new Date(item.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      date: new Date(item.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
       risk: finalScore
     };
   });
@@ -39,6 +55,33 @@ export default function HomePage({ user, history, onStartSurvey }) {
          </button>
       </div>
 
+      {/* 🚀 YENİ: MUAYENE DURUM KARTI (Tıklanınca Geçmiş Kayıtlara Gider) */}
+      <div 
+        onClick={() => navigate('/checkup', { state: { tab: 'history' } })} 
+        className="bg-white dark:bg-gray-800 rounded-3xl p-6 shadow-xl border border-pink-100 dark:border-pink-900/30 flex items-center justify-between group cursor-pointer transition-all hover:scale-[1.01] hover:border-pink-300 relative z-20"
+      >
+        <div className="flex items-center gap-4">
+          <div className="bg-pink-100 dark:bg-pink-900/40 p-3 rounded-2xl transition-colors group-hover:bg-pink-200">
+            <Activity className="w-8 h-8 text-pink-600 dark:text-pink-400 animate-pulse" />
+          </div>
+          <div>
+            <h3 className="font-black text-gray-800 dark:text-white uppercase tracking-tighter">Aylık Kendi Kendine Muayene</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {latestCheckup 
+                ? `Son Kontrol: ${new Date(latestCheckup.date).toLocaleDateString('tr-TR')}`
+                : "Bu ay henüz kontrol yapmadın!"}
+            </p>
+          </div>
+        </div>
+        <div className={`px-4 py-2 rounded-xl text-xs font-black uppercase shadow-sm ${
+          latestCheckup 
+            ? (latestCheckup.hasFinding ? 'bg-red-100 text-red-600 border border-red-200' : 'bg-green-100 text-green-600 border border-green-200') 
+            : 'bg-gray-100 text-gray-500 border border-gray-200'
+        }`}>
+          {latestCheckup ? (latestCheckup.hasFinding ? 'BULGU VAR' : 'TEMİZ') : 'BEKLİYOR'}
+        </div>
+      </div>
+
       {/* İSTATİSTİK KARTLARI */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-gradient-to-br from-emerald-400 to-green-600 p-6 rounded-2xl shadow-lg text-white flex flex-col items-center justify-center text-center">
@@ -52,7 +95,7 @@ export default function HomePage({ user, history, onStartSurvey }) {
           <div className="bg-gradient-to-br from-blue-400 to-cyan-600 p-6 rounded-2xl shadow-lg text-white flex flex-col items-center justify-center text-center">
               <TrendingUp className="w-8 h-8 mb-3 opacity-90" />
               <div className="text-lg font-black text-white">Son Risk</div>
-              <div className="text-2xl font-black uppercase tracking-tighter mt-1">
+              <div className="text-2xl font-black uppercase mt-1">
                 {latest ? latest.riskLevel : '--'}
               </div>
           </div>
@@ -65,7 +108,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
       </div>
 
       {/* --- GRAFİK ALANI --- */}
-      {/* 🚀 DÜZELTME: overflow-hidden kaldırıldı, z-index eklendi */}
       <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-xl p-6 border border-gray-100 dark:border-gray-700 transition-colors duration-300 relative z-10">
           <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-black text-gray-800 dark:text-white flex items-center">
@@ -75,13 +117,10 @@ export default function HomePage({ user, history, onStartSurvey }) {
                 Geçmiş Risk Takibi
               </h3>
           </div>
-          {/* 🚀 DÜZELTME: Yükseklik hatasını çözmek için min-height ve padding eklendi */}
           <div className="w-full min-h-[300px] pb-4">
               <ResponsiveContainer width="100%" height={300}>
-                  {/* 🚀 DÜZELTME: Sayılar görünmesi için left margin 0 yapıldı! */}
                   <LineChart data={displayData} margin={{ left: 0, right: 20, top: 20, bottom: 20 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" strokeOpacity={0.2} />
-                      
                       <XAxis 
                         dataKey="date" 
                         axisLine={false} 
@@ -90,7 +129,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         dy={15} 
                         interval="preserveStartEnd" 
                       />
-                      
                       <YAxis 
                         dataKey="risk" 
                         type="number" 
@@ -100,10 +138,7 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         tick={{fontSize: 10, fill: '#9ca3af'}} 
                         ticks={[0, 20, 40, 60, 80, 100]} 
                         width={30} 
-                        /* 🚀 DÜZELTME: dx=-10 silinerek sayılar sağa (görünür alana) çekildi! */
                       />
-                      
-                      {/* 🚀 DÜZELTME: Tooltip'in her zaman üste çıkması ve düzgün görünmesi sağlandı */}
                       <Tooltip 
                         isAnimationActive={false}
                         wrapperStyle={{ zIndex: 1000 }}
@@ -119,7 +154,6 @@ export default function HomePage({ user, history, onStartSurvey }) {
                         cursor={{stroke: '#a78bfa', strokeWidth: 2, strokeDasharray: '4 4'}} 
                         formatter={(value) => [`%${value}`, 'Risk Puanı']} 
                       />
-                      
                       <Line 
                         type="monotone" 
                         dataKey="risk" 
@@ -140,14 +174,14 @@ export default function HomePage({ user, history, onStartSurvey }) {
             <h3 className="text-lg font-black text-gray-800 dark:text-yellow-100">Bu Ay İçin İpuçları</h3>
           </div>
           <ul className="space-y-3">
-             <li className="flex items-center text-sm text-gray-700 dark:text-gray-300">
+              <li className="flex items-center text-sm text-gray-700 dark:text-gray-300">
                 <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
                 Haftada en az 3 kez 30 dakika egzersiz yap
-             </li>
-             <li className="flex items-center text-sm text-gray-700 dark:text-gray-300">
+              </li>
+              <li className="flex items-center text-sm text-gray-700 dark:text-gray-300">
                 <CheckCircle className="w-5 h-5 text-green-500 mr-3" />
                 Ayda bir kez kendi kendine muayene yap
-             </li>
+              </li>
           </ul>
       </div>
     </div>
