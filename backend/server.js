@@ -18,7 +18,7 @@ const authRoutes = require('./routes/authRoutes');
 const surveyRoutes = require('./routes/surveyRoutes');
 const apiRoutes = require('./routes/apiRoutes');
 
-// 🚀 TUR TARİHİNİ GÜNCELLEYEN ROTA
+// TUR TARİHİNİ GÜNCELLEYEN ROTA
 app.post('/api/update-tour', async (req, res) => {
   try {
     const { email } = req.body;
@@ -35,7 +35,43 @@ app.post('/api/update-tour', async (req, res) => {
   }
 });
 
-// 🚀 MUAYENE (CHECKUP) KAYIT ROTASI
+// YENİ: REGL DÖNGÜSÜ TARİHİNİ KAYDEDEN ROTA
+app.post('/api/update-period', async (req, res) => {
+  try {
+    const { userId, periodDate } = req.body;
+    
+    const { error } = await supabase
+      .from('users')
+      .update({ periodDate: periodDate })
+      .eq('id', userId);
+
+    if (error) throw error;
+    res.status(200).json({ message: "Döngü tarihi başarıyla güncellendi!" });
+  } catch (error) {
+    console.error("Döngü kayıt hatası:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 🚀 YENİ: MAMOGRAFİ TARİHİNİ KAYDEDEN ROTA
+app.post('/api/update-mammo', async (req, res) => {
+  try {
+    const { userId, mammoDate } = req.body;
+    
+    const { error } = await supabase
+      .from('users')
+      .update({ lastMammoDate: mammoDate })
+      .eq('id', userId);
+
+    if (error) throw error;
+    res.status(200).json({ message: "Mamografi tarihi başarıyla güncellendi!" });
+  } catch (error) {
+    console.error("Mamografi kayıt hatası:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+//  MUAYENE (CHECKUP) KAYIT ROTASI
 app.post('/api/checkup', async (req, res) => {
   const { userId, hasFinding, findingNote, findingCoords } = req.body;
 
@@ -94,7 +130,7 @@ app.get('/api/checkups/:userId', async (req, res) => {
   }
 });
 
-// 🚀 YENİ: MUAYENE SİLME ROTASI
+// YENİ: MUAYENE SİLME ROTASI
 app.delete('/api/checkups/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -119,6 +155,6 @@ app.use('/api', surveyRoutes);
 app.use('/api', apiRoutes);
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 SUNUCU HAZIR: Port ${PORT}`);
-  console.log(`⚡ VERİTABANI: Supabase Aktif!`);
+  console.log(` SUNUCU HAZIR: Port ${PORT}`);
+  console.log(` VERİTABANI: Supabase Aktif!`);
 });

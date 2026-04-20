@@ -2,36 +2,28 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../supabase'); // 🚀 Final dosyasında da Supabase devrede!
 
-// Risk hesaplama matematiğin (Kusursuz, hiç dokunmadık)
-const calculateRiskLogic = (answers) => {
-    const totalRisk = Object.values(answers).reduce((a, b) => a + b, 0);
-    const percentage = (totalRisk / 30) * 100;
-    let level = 'düşük';
-    if (percentage > 60) level = 'yüksek';
-    else if (percentage > 35) level = 'orta';
-    return { percentage, level };
-};
-
-// 1. ANKETİ KAYDET
+// 1. KLİNİK ANKETİ KAYDET
 router.post('/survey', async (req, res) => {
     try {
-        const { percentage, level } = calculateRiskLogic(req.body.answers);
-        
+        const { userId, score, riskLevel, details, date } = req.body;
+
         const { data: newSurvey, error } = await supabase
             .from('surveys')
             .insert([{ 
-                user_id: req.body.userId, // Frontend'den gelen userId'yi SQL'deki user_id'ye eşledik
-                answers: req.body.answers, 
-                riskScore: percentage, 
-                riskLevel: level 
+                user_id: userId, 
+                riskScore: score,       
+                riskLevel: riskLevel,   
+                details: details,       
+                answers: details, // 🚀 HATA ÇÖZÜCÜ SATIR: Supabase'in "answers boş kalamaz" inadını kırmak için veriyi buraya da yazıyoruz!
+                date: date || new Date()
             }])
             .select();
 
         if (error) throw error;
-        res.json(newSurvey[0]);
+        res.status(201).json(newSurvey[0]);
     } catch (error) { 
         console.error("Anket Kayıt Hatası:", error);
-        res.status(500).json({ error: "Anket kaydedilemedi." }); 
+        res.status(500).json({ error: error.message || "Anket kaydedilemedi." }); 
     }
 });
 
@@ -49,7 +41,7 @@ router.get('/history/:userId', async (req, res) => {
         // Grafiğin anlayacağı formata çeviriyoruz
         const chartData = history.map(h => ({ 
             date: new Date(h.date).toLocaleDateString('tr-TR'), 
-            risk: h.riskScore 
+            risk: h.riskScore // Grafik için puanı çekiyoruz
         }));
         
         res.json({ history, chartData });
